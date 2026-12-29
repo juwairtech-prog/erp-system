@@ -557,7 +557,7 @@ class OfficeTest extends TestCase
 
     public function test_every_screen_has_help_that_follows_permissions(): void
     {
-        $quiet = ['brand', 'photo', 'requests.export', 'letters.export', 'messages.file', 'items.search', 'chat.unread', 'chat.file', 'chat.messages', 'import.template'];
+        $quiet = ['brand', 'photo', 'requests.export', 'letters.export', 'messages.file', 'items.search', 'chat.unread', 'chat.file', 'offline.token', 'offline.data', 'chat.messages', 'import.template'];
         foreach (Route::getRoutes() as $r) {
             if (in_array('GET', $r->methods(), true) && in_array('account', $r->gatherMiddleware(), true) && ! in_array($r->getName(), $quiet, true)) {
                 $this->assertNotNull(ScreenHelp::for($r->getName(), $this->admin), (string) $r->getName());

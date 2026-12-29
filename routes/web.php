@@ -59,6 +59,7 @@ use App\Modules\Sales\Http\Controllers\CollectionController;
 use App\Modules\Sales\Http\Controllers\CustomerController;
 use App\Modules\Sales\Http\Controllers\DeliveryController;
 use App\Modules\Sales\Http\Controllers\InvoiceController as SalesInvoiceController;
+use App\Modules\Sales\Http\Controllers\OfflineController;
 use App\Modules\Sales\Http\Controllers\OrderController as SalesOrderController;
 use App\Modules\Sales\Http\Controllers\PriceController;
 use App\Modules\Sales\Http\Controllers\ProfitController;
@@ -77,6 +78,8 @@ Route::get('c/{code}/icon/{kind}', [AppIdentityController::class, 'icon'])->wher
 // التحقق من بطاقة موظف: لمن يمسح رمزها، بلا دخول
 Route::get('c/{code}/card/{token}', [CardController::class, 'verify'])->where('token', '[A-Za-z0-9]{20}')->middleware('throttle:30,1')->name('card.verify');
 Route::get('c/{code}/card/{token}/photo', [CardController::class, 'photo'])->where('token', '[A-Za-z0-9]{20}')->middleware('throttle:60,1')->name('card.photo');
+// هيكل شاشة العمل دون اتصال، بلا بيانات
+Route::get('c/{code}/offline', [OfflineController::class, 'shell'])->middleware('throttle:60,1')->name('offline.app');
 Route::prefix('platform')->name('platform.')->group(function () {
     Route::get('setup', [PlatformAccountController::class, 'setup'])->name('setup');
     Route::post('setup', [PlatformAccountController::class, 'saveSetup'])->middleware('throttle:5,1');
@@ -250,6 +253,14 @@ Route::middleware(['auth', 'account'])->group(function () {
         foreach (['cancel', 'allocate', 'refund'] as $action) {
             Route::post("collections/{receipt}/$action", [CollectionController::class, $action])->name("collections.$action");
         }
+    });
+    Route::middleware('can:work.offline')->group(function () {
+        Route::get('offline/token', [OfflineController::class, 'token'])->name('offline.token');
+        Route::get('offline/data', [OfflineController::class, 'data'])->middleware('throttle:20,1')->name('offline.data');
+        Route::post('offline/sync', [OfflineController::class, 'store'])->middleware('throttle:60,1')->name('offline.sync');
+        Route::get('offline', [OfflineController::class, 'index'])->name('offline.index');
+        Route::post('offline/{entry}/apply', [OfflineController::class, 'apply'])->name('offline.apply');
+        Route::post('offline/{entry}/drop', [OfflineController::class, 'drop'])->name('offline.drop');
     });
     Route::get('profit', ProfitController::class)->middleware('can:sales.profit')->name('reports.profit');
     Route::middleware('can:hr.manage')->group(function () {

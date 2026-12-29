@@ -55,6 +55,7 @@ class HomeController
         $add('inventory.view', __('أصناف وصلت إلى حد الطلب'), fn () => Item::where('is_active', true)->where('reorder_level', '>', 0)
             ->where('reorder_level', '>=', StockBalance::query()->selectRaw('COALESCE(SUM(quantity), 0)')->whereColumn('item_id', 'items.id'))->count(), route('items.index', ['low' => 1]));
         $add('hr.requests', __('طلبات موظفين بانتظار الرد'), fn () => \App\Modules\Office\Models\EmployeeRequest::where('status', 'pending')->count(), route('requests.review', ['status' => 'pending']));
+        $add('sales.approve', __('عمليات سُجلت دون اتصال وتحتاج إلى مراجعة'), fn () => \App\Modules\Sales\Models\OfflineEntry::where('status', 'review')->count(), route('offline.index'));
         $last = Setting::get('last_backup_at');
         $add('backup.manage', __('مر أسبوع أو أكثر دون نسخة احتياطية'), fn () => ! $last || $last < now()->subDays(7)->format('Y-m-d H:i') ? 1 : 0, route('backup.show'));
 

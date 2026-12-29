@@ -7,7 +7,9 @@ use App\Modules\Core\Models\Branch;
 use App\Modules\Core\Models\Role;
 use App\Modules\Core\Models\User;
 use App\Modules\Inventory\Models\Item;
+use App\Modules\Inventory\Models\StockCount;
 use App\Modules\Sales\Models\Customer;
+use App\Modules\Sales\Models\OfflineEntry;
 use App\Modules\Sales\Models\CustomerReceipt;
 use App\Modules\Sales\Models\Delivery;
 use App\Modules\Sales\Models\ItemPrice;
@@ -345,5 +347,84 @@ class SalesTest extends TestCase
                 }
             }
         }
+    }
+
+    private function offline(User $u, string $type, array $payload, array $extra = []): array
+    {
+        $op = $extra + ['uid' => (string) \Illuminate\Support\Str::uuid(), 'type' => $type, 'branch_id' => $this->jeddah->id, 'reference' => 'AB12-1', 'made_at' => now()->subHour()->format('Y-m-d H:i:s'), 'payload' => $payload];
+
+        return $this->postJson('offline/sync', ['user' => $u->id, 'ops' => [$op]])->assertOk()->json('results.0');
+    }
+
+    private function cashSale(string $q, string $price, string $total, string $d = '0'): array
+    {
+        return ['warehouse_id' => $this->wh($this->jeddah), 'account_id' => Account::system('cash')->id, 'customer_id' => Customer::where('is_cash', true)->value('id'), 'total' => $total, 'lines' => [['item_id' => $this->a->id, 'quantity' => $q, 'unit_price' => $price, 'discount_percent' => $d]]];
+    }
+
+    public function test_offline_sales_are_recorded_once_and_conflicts_wait_for_review(): void
+    {
+        $u = $this->seller(['sales.invoice'], '10');
+        $data = $this->getJson('offline/data?branch='.$this->jeddah->id)->assertOk()->assertJsonPath('sell', true)->assertJsonPath('count', false)->json();
+        $this->assertEquals([100, 100], [$data['items'][0]['price'], $data['items'][0]['stock'][$this->wh($this->jeddah)]]);
+        $this->assertStringNotContainsString('cost', json_encode($data));
+        $this->getJson('offline/data?branch='.$this->aden->id)->assertNotFound();
+
+        $uid = (string) \Illuminate\Support\Str::uuid();
+        $sale = $this->cashSale('2.5', '100', '258.75', '10');
+        $this->assertSame('done', $this->offline($u, 'sale', $sale, ['uid' => $uid])['status']);
+        // انقطع الاتصال قبل وصول الجواب فأُعيد الإرسال
+        $this->assertSame('done', $this->offline($u, 'sale', $sale, ['uid' => $uid])['status']);
+        $invoice = SalesInvoice::withoutGlobalScopes()->sole();
+        $this->assertSame(['258.75', '258.75', $u->id], [$invoice->total, $invoice->paid, $invoice->user_id]);
+        $this->assertSame(97.5, $this->stock($this->a)[0]);
+
+        // تُحفظ للمراجعة: كمية غير متوفرة، وخصم زائد، وإجمالي لا يطابق، وتاريخ متقدم
+        $this->assertSame('review', $this->offline($u, 'sale', $this->cashSale('150', '100', '17250.00'))['status']);
+        $this->assertSame('review', $this->offline($u, 'sale', $this->cashSale('1', '100', '57.50', '50'))['status']);
+        $this->assertStringContainsString('115.00', $this->offline($u, 'sale', $this->cashSale('1', '100', '105.00'))['message']);
+        $this->assertSame('review', $this->offline($u, 'sale', $this->cashSale('1', '100', '115.00'), ['made_at' => now()->addDays(3)->format('Y-m-d H:i:s')])['status']);
+        $this->assertSame('review', $this->offline($u, 'sale', $this->cashSale('1', '100', '115.00'), ['branch_id' => $this->aden->id])['status']);
+        $this->assertSame(1, SalesInvoice::withoutGlobalScopes()->count());
+        $this->postJson('offline/sync', ['user' => $this->admin->id, 'ops' => [['uid' => $uid, 'type' => 'sale', 'branch_id' => $this->jeddah->id, 'reference' => 'x', 'made_at' => now()->format('Y-m-d H:i:s'), 'payload' => $sale]]])->assertStatus(409);
+        $first = OfflineEntry::withoutGlobalScopes()->where('status', 'review')->orderBy('id')->first();
+        $this->post("offline/{$first->id}/apply")->assertForbidden();
+        $this->get('offline')->assertOk()->assertSee('AB12-1');
+
+        // المدير يعالج السبب ثم يعتمد، أو يستبعد مع السبب
+        $this->as($this->admin);
+        $this->post("offline/{$first->id}/apply")->assertSessionHasErrors('offline');
+        $this->post('adjustments', ['type' => 'in', 'warehouse_id' => $this->wh($this->jeddah), 'date' => '2026-01-01', 'account_id' => Account::system('opening_balance')->id, 'lines' => [['item_id' => $this->a->id, 'quantity' => '100', 'unit_cost' => '60']]])->assertSessionHasNoErrors();
+        $this->post("offline/{$first->id}/apply")->assertSessionHasNoErrors();
+        $this->post("offline/{$first->id}/apply");
+        $this->assertSame(2, SalesInvoice::withoutGlobalScopes()->count());
+        $next = OfflineEntry::withoutGlobalScopes()->where('status', 'review')->orderBy('id')->first();
+        $this->post("offline/{$next->id}/drop", [])->assertSessionHasErrors('reason');
+        $this->post("offline/{$next->id}/drop", ['reason' => 'مكررة'])->assertSessionHasNoErrors();
+        $this->assertSame('dropped', $next->fresh()->status);
+        foreach (['review', 'done', 'dropped'] as $s) {
+            $this->get("offline?status=$s")->assertOk();
+        }
+        $this->get('c/main/offline')->assertOk()->assertDontSee('فحمات');
+    }
+
+    public function test_offline_count_does_not_overwrite_a_colleague(): void
+    {
+        $this->post('counts', ['warehouse_id' => $this->wh($this->jeddah), 'date' => now()->format('Y-m-d'), 'scope' => 'stock'])->assertSessionHasNoErrors();
+        $count = StockCount::withoutGlobalScopes()->sole();
+        $u = $this->seller(['stock.count']);
+        $this->getJson('offline/data?branch='.$this->jeddah->id)->assertOk()->assertJsonPath('sell', false)->assertJsonPath('counts.0.lines.0.counted', null);
+        $send = fn ($q, $base, $item = null) => $this->offline($u, 'count', ['count_id' => $count->id, 'item_id' => ($item ?? $this->a)->id, 'quantity' => $q, 'base' => $base])['status'];
+        $counted = fn () => (float) DB::table('stock_count_lines')->where('item_id', $this->a->id)->value('counted_quantity');
+        $this->assertSame(['done', 'done', 98.0], [$send('97', null), $send('98', 97), $counted()]);
+        // جهاز آخر نزّل القائمة قبل أن تُكتب الكمية
+        $this->assertSame(['review', 98.0], [$send('90', null), $counted()]);
+        $this->assertSame('review', $this->offline($u, 'sale', $this->cashSale('1', '100', '115.00'))['status']);
+        $e = OfflineEntry::withoutGlobalScopes()->where('type', 'count')->where('status', 'review')->sole();
+        $this->as($this->admin);
+        $this->post("offline/{$e->id}/apply", ['force' => 1])->assertSessionHasNoErrors();
+        $this->assertSame(90.0, $counted());
+        $this->post("counts/{$count->id}/post");
+        $this->as($u);
+        $this->assertSame('review', $send('80', 90));
     }
 }

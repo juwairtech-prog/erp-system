@@ -52,6 +52,7 @@ class AppServiceProvider extends ServiceProvider
         Gate::define('receipts.see', fn (User $user) => $user->hasPermission('purchases.view') || $user->hasPermission('purchases.receive'));
         // شاشات الموظف الشخصية. مدير النظام ليس موظفًا
         Gate::define('me.see', fn (User $user) => $user->employee !== null);
+        Gate::define('work.offline', fn (User $user) => $user->hasPermission('sales.invoice') || $user->hasPermission('stock.count'));
         Gate::define('deliveries.see', fn (User $user) => $user->hasPermission('sales.view') || $user->hasPermission('sales.deliver'));
 
         // لكل فرع جديد مستودع جاهز ونسبة ضريبة أولى

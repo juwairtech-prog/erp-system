@@ -4,6 +4,7 @@
 <head>
 @include('partials.head')
 <script src="/js/app.js?v={{ filemtime(public_path('js/app.js')) }}" defer></script>
+@can('work.offline')<script src="/js/work.js?v={{ filemtime(public_path('js/work.js')) }}" defer></script>@endcan
 </head>
 <body class="min-h-screen md:grid md:grid-cols-[14rem_minmax(0,1fr)] xl:grid-cols-[16rem_minmax(0,1fr)] print:block! print:bg-white" @can('backup.manage') data-backup="{{ $tenant?->id }}-{{ auth()->id() }}" @endcan>
 @inject('current', 'App\Modules\Core\Support\CurrentBranch')

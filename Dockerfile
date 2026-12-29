@@ -3,6 +3,7 @@ WORKDIR /app
 COPY package.json ./
 RUN npm install --no-audit --no-fund
 COPY resources ./resources
+COPY public/js ./public/js
 RUN mkdir -p public && npm run build
 
 FROM dunglas/frankenphp:1-php8.4

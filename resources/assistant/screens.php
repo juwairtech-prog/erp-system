@@ -33,6 +33,11 @@ return [
         [null, ['من ينضم لاحقًا لا يرى ما كُتب قبل انضمامه.', 'Someone who joins later does not see what was written before.']],
         [null, ['احذف رسالتك فتختفي عند الجميع. و«كتم» يوقف عدّادها فقط.', 'Deleting your message removes it for everyone. “Mute” only stops its counter.']],
     ]],
+    'offline.*' => [['العمل دون اتصال', 'Work offline'], ['البيع النقدي وإدخال الجرد والبحث عن الأسعار عند انقطاع الشبكة، ثم إرسالها تلقائيًا عند عودتها.', 'Cash sales, stock-count entry and price search when the network is down, sent automatically when it returns.'], [
+        [null, ['افتح شاشة العمل دون اتصال مرة وأنت متصل لتجهيز الجهاز، وحدّث بياناتها كل يوم.', 'Open the offline screen once while connected to prepare the device, and refresh its data daily.']],
+        [null, ['ما لا يقبله النظام عند الإرسال، مثل كمية غير متوفرة، يظهر هنا للمراجعة ولا يضيع.', 'Anything the system cannot accept when sent, such as missing stock, appears here for review and is not lost.']],
+        ['sales.approve', ['اعتمد العملية بعد معالجة سببها، أو استبعدها مع كتابة السبب.', 'Approve an entry after fixing its cause, or drop it with a reason.']],
+    ]],
     'messages.*' => [['الرسائل', 'Messages'], ['رسائل رسمية بموضوع ومرفقات، وتنبيهات النظام لك.', 'Formal messages with a subject and attachments, plus system notices to you.'], [
         [null, ['اختر أشخاصًا أو قسمًا كاملًا، ثم اكتب الموضوع والرسالة.', 'Choose people or a whole department, then write the subject and message.']],
         ['messages.all', ['يمكنك مراسلة كل الموظفين أو موظفي فروعك مرة واحدة.', 'You can write to all employees, or to those in your branches, at once.']],
