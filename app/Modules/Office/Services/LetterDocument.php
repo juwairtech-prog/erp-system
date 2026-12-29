@@ -29,20 +29,17 @@ class LetterDocument
     public function pdf(array $doc): string
     {
         $b = self::brand();
+        defined('K_PATH_FONTS') || define('K_PATH_FONTS', resource_path('fonts/'));
         [$r, $g, $bl] = sscanf($b['brand_color'], '#%02x%02x%02x');
         $pdf = new class($b, $this->image($b['logo_file']), [$r, $g, $bl], self::lines($b)) extends TCPDF
         {
             public function __construct(private array $b, private ?array $logo, private array $color, private array $foot)
             {
                 parent::__construct('P', 'mm', 'A4', true, 'UTF-8');
-                $dir = resource_path('fonts/');
-                $this->AddFont('amiri', '', $dir.'amiri.php');
-                $this->AddFont('amiri', 'B', $dir.'amirib.php');
             }
 
             public function Header(): void
             {
-                $this->setRTL(false);
                 if ($this->logo) {
                     [$w, $h] = LetterDocument::fit($this->logo, 45, 24);
                     $this->Image('@'.$this->logo['content'], 20, 10 + (24 - $h) / 2, $w, $h);
@@ -59,7 +56,6 @@ class LetterDocument
                 $this->setLineWidth(0.5);
                 $this->Line(20, 37, 190, 37);
                 $this->setTextColor(0, 0, 0);
-                $this->setRTL(true);
             }
 
             public function Footer(): void
@@ -80,16 +76,25 @@ class LetterDocument
         $pdf->setAuthor((string) $b['company_name']);
         $pdf->setTitle($doc['title']);
         $pdf->setMargins(20, 44, 20);
-        $pdf->setAutoPageBreak(true, 18 + 5 * count(self::lines($b)));
-        $pdf->setRTL(true);
+        $pdf->setAutoPageBreak(false);
         $pdf->AddPage();
         $pdf->setFont('amiri', '', 12);
-        $write = function (string $text, string $align = 'R', float $size = 13, string $style = '') use ($pdf) {
+        $bottom = 297 - 18 - 5 * count(self::lines($b));
+        $write = function (string $text, string $align = 'R', float $size = 13, string $style = '') use ($pdf, $bottom) {
             $rtl = (bool) preg_match('/\p{Arabic}/u', $text);
             $pdf->setFont('amiri', $style, $size);
-            $pdf->setRTL($rtl);
-            $pdf->MultiCell(170, 0, self::marks($text), 0, $align === 'C' ? 'C' : ($rtl ? 'R' : 'L'), false, 1);
-            $pdf->setRTL(true);
+            // السطور تُقسم هنا، فلا تضيع فقرة تقع بين صفحتين
+            $height = $size * 0.5;
+            foreach (self::wrap($pdf, $text, 166) as $line) {
+                if ($pdf->GetY() + $height > $bottom) {
+                    $pdf->AddPage();
+                }
+                // الاتجاه صريح، فلا ينقلب سطر عربي يبدأ بكلمة إنجليزية
+                $pdf->setRTL($rtl);
+                $pdf->setX(20);
+                $pdf->Cell(170, $height, $rtl ? "\u{202B}".self::isolate($line)."\u{202C}" : $line, 0, 1, $align === 'C' ? 'C' : ($rtl ? 'R' : 'L'));
+                $pdf->setRTL(false);
+            }
         };
         foreach (array_filter(['التاريخ' => $doc['date'], 'الرقم' => $doc['number'] ?? null]) as $label => $value) {
             $write("$label: $value", size: 12);
@@ -104,19 +109,18 @@ class LetterDocument
         }
         $pdf->Ln(12);
         // التوقيع والختم لا ينفصلان عن بعضهما في صفحتين
-        if ($pdf->GetY() + 36 > 297 - $pdf->getBreakMargin()) {
+        if ($pdf->GetY() + 36 > $bottom) {
             $pdf->AddPage();
         }
         $y = $pdf->GetY();
         foreach ($doc['sign'] as $i => $line) {
             // جهة اليسار، وهي نهاية السطر العربي
-            $pdf->setXY(110, $y + 8 * $i);
+            $pdf->setXY(20, $y + 8 * $i);
             $pdf->setFont('amiri', $i ? '' : 'B', 13);
             $pdf->Cell(80, 8, self::marks($line), 0, 0, 'C');
         }
         if (($doc['stamp'] ?? false) && ($stamp = $this->image($b['stamp_file']))) {
             [$w, $h] = self::fit($stamp, 38, 32);
-            $pdf->setRTL(false);
             $pdf->Image('@'.$stamp['content'], 110, $y, $w, $h);
         }
 
@@ -217,7 +221,31 @@ class LetterDocument
     /** يحفظ اتجاه الأرقام والكلمات الإنجليزية داخل السطر العربي. */
     public static function marks(string $text): string
     {
-        return preg_match('/\p{Arabic}/u', $text) ? preg_replace('/[0-9A-Za-z+][!-~]*[0-9A-Za-z%](?: [0-9A-Za-z][!-~]*[0-9A-Za-z%])*/', "\u{202A}$0\u{202C}", $text) : $text;
+        return preg_match('/\p{Arabic}/u', $text) ? self::isolate($text) : $text;
+    }
+
+    /** @return list<string> */
+    private static function wrap(TCPDF $pdf, string $text, float $width): array
+    {
+        $lines = [''];
+        // الحروف العربية المتصلة أضيق من المنفصلة، فيُقاس السطر بعد وصلها
+        $measure = fn (string $t) => $pdf->GetStringWidth(preg_match('/\p{Arabic}/u', $t) ? (new \Com\Tecnick\Unicode\Bidi($t, null, null, 'R'))->getString() : $t);
+        foreach (preg_split('/[ \t]+/u', trim($text)) as $word) {
+            // كلمة أطول من السطر، مثل رابط طويل، تُقطع
+            $pieces = $measure($word) > $width ? mb_str_split($word, 40) : [$word];
+            foreach ($pieces as $piece) {
+                $last = array_key_last($lines);
+                $try = $lines[$last] === '' ? $piece : $lines[$last].' '.$piece;
+                $lines[$last] === '' || $measure($try) <= $width ? $lines[$last] = $try : $lines[] = $piece;
+            }
+        }
+
+        return $lines;
+    }
+
+    private static function isolate(string $text): string
+    {
+        return preg_replace('/[0-9A-Za-z+][!-~]*[0-9A-Za-z%](?: [0-9A-Za-z][!-~]*[0-9A-Za-z%])*/', "\u{202A}$0\u{202C}", $text);
     }
 
     /** @return list<string> سطور أسفل الصفحة */

@@ -10,7 +10,7 @@
     "require": {
         "php": "^8.3",
         "laravel/framework": "^13.17",
-        "tecnickcom/tcpdf": "^6.8"
+        "tecnickcom/tcpdf": "^7.0.33"
     },
     "require-dev": {
         "mockery/mockery": "^1.6",
