@@ -9,6 +9,7 @@ use App\Modules\Core\Models\User;
 use App\Modules\Core\Support\CurrentBranch;
 use App\Modules\Inventory\Models\Warehouse;
 use App\Modules\Purchasing\Models\Supplier;
+use App\Modules\Sales\Models\Customer;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
@@ -44,7 +45,7 @@ class AppServiceProvider extends ServiceProvider
             Warehouse::create(['branch_id' => $branch->id, 'name' => 'المستودع الرئيسي', 'is_active' => true]);
             TaxRate::create(['branch_id' => $branch->id, 'rate' => $branch->tax_rate, 'effective_date' => '2000-01-01']);
         });
-        Relation::morphMap(['supplier' => Supplier::class]);
+        Relation::morphMap(['supplier' => Supplier::class, 'customer' => Customer::class]);
 
         Blade::directive('money', fn ($e) => "<?php echo number_format((float) ($e), 2); ?>");
         Blade::directive('qty', fn ($e) => "<?php echo rtrim(rtrim(number_format((float) ($e), 3), '0'), '.'); ?>");

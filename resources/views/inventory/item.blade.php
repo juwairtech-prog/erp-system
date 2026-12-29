@@ -21,6 +21,11 @@
             <tr><td colspan="4" class="text-muted">{{ __('لا يوجد رصيد.') }}</td></tr>
         @endforelse
     </tbody></table></section>
+    @if ($prices->isNotEmpty())
+    <section class="card overflow-x-auto"><h2 class="px-4 pt-4 pb-2">{{ __('أسعار البيع قبل الضريبة') }}</h2><table class="table"><thead><tr><th>{{ __('الفرع') }}</th><th>{{ __('تجزئة') }}</th><th>{{ __('جملة') }}</th></tr></thead><tbody>
+        @foreach ($branches as $b)@if ($p = $prices->get($b->id))<tr><td>{{ $b->name }}</td><td class="num whitespace-nowrap">{{ $p->retail === null ? '' : (float) $p->retail.' '.$b->currency_code }}</td><td class="num whitespace-nowrap">{{ $p->wholesale === null ? '' : (float) $p->wholesale.' '.$b->currency_code }}</td></tr>@endif @endforeach
+    </tbody></table></section>
+    @endif
     @if ($alternatives->isNotEmpty())
     <section class="card overflow-x-auto"><h2 class="px-4 pt-4 pb-2">{{ __('البدائل') }}</h2><table class="table"><tbody>
         @foreach ($alternatives as $a)<tr><td><a class="link" href="{{ route('items.show', $a) }}"><bdi>{{ $a->code }}</bdi></a></td><td>{{ $a->name }}</td><td class="num font-semibold">@qty($a->stock)</td></tr>@endforeach

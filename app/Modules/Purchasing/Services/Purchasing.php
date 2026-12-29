@@ -2,11 +2,10 @@
 
 namespace App\Modules\Purchasing\Services;
 
-use App\Modules\Accounting\Models\Account;
-use App\Modules\Accounting\Models\ExchangeRate;
 use App\Modules\Accounting\Models\JournalEntry;
 use App\Modules\Accounting\Services\Amounts;
 use App\Modules\Accounting\Services\Journal;
+use App\Modules\Accounting\Services\PostsDocuments;
 use App\Modules\Core\Models\Branch;
 use App\Modules\Core\Models\User;
 use App\Modules\Core\Services\AuditLogger;
@@ -23,9 +22,6 @@ use App\Modules\Purchasing\Models\PurchaseReturn;
 use App\Modules\Purchasing\Models\SupplierPayment;
 use Brick\Math\BigDecimal;
 use Brick\Math\RoundingMode;
-use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\ValidationException;
 
 /**
  * دورة الشراء: استلام ثم فاتورة ثم سداد.
@@ -33,11 +29,16 @@ use Illuminate\Validation\ValidationException;
  */
 class Purchasing
 {
+    use PostsDocuments;
+
+    private const ERROR_KEY = 'purchase';
+
     public function __construct(private Stock $stock, private Journal $journal, private DocumentNumber $numbers, private CurrentBranch $current) {}
 
     public function saveOrder(User $user, Branch $branch, array $header, array $lines, ?PurchaseOrder $order = null): PurchaseOrder
     {
         return $this->run(function () use ($user, $branch, $header, $lines, $order) {
+            $this->begin($branch->id);
             if ($order) {
                 $order = PurchaseOrder::query()->lockForUpdate()->findOrFail($order->id);
                 $this->ensure($order->status === 'draft', __('أمر الشراء معتمد، ولا يمكن تعديله.'));
@@ -58,6 +59,7 @@ class Purchasing
     public function setOrderStatus(User $user, PurchaseOrder $order, string $status): void
     {
         $this->run(function () use ($user, $order, $status) {
+            $this->begin($order->branch_id);
             $order = PurchaseOrder::query()->lockForUpdate()->findOrFail($order->id);
             $allowed = ['draft' => ['approved', 'closed'], 'approved' => ['closed']][$order->status] ?? [];
             $this->ensure(in_array($status, $allowed, true), __('حالة أمر الشراء لا تسمح بهذا الإجراء.'));
@@ -70,6 +72,7 @@ class Purchasing
     public function receiveOrder(User $user, PurchaseOrder $order, Warehouse $warehouse, string $date, ?string $rate, ?string $notes, array $quantities): GoodsReceipt
     {
         return $this->run(function () use ($user, $order, $warehouse, $date, $rate, $notes, $quantities) {
+            $this->begin($order->branch_id);
             $order = PurchaseOrder::query()->lockForUpdate()->findOrFail($order->id);
             $this->ensure($order->status === 'approved', __('لا يُستلم إلا أمر شراء معتمد.'));
             $this->ensure($warehouse->branch_id === $order->branch_id, __('المستودع لا يتبع فرع أمر الشراء.'));
@@ -102,6 +105,7 @@ class Purchasing
     public function invoiceDirect(User $user, Warehouse $warehouse, array $header, array $lines): PurchaseInvoice
     {
         return $this->run(function () use ($user, $warehouse, $header, $lines) {
+            $this->begin($warehouse->branch_id);
             $branch = Branch::findOrFail($warehouse->branch_id);
             $rate = $header['exchange_rate'] = $this->rate($branch, $header['currency_code'], $header['date'], $header['exchange_rate'] ?? null);
             $sums = $this->totals($lines, $header);
@@ -118,6 +122,7 @@ class Purchasing
     public function invoiceReceipts(User $user, Branch $branch, array $header, array $lines): PurchaseInvoice
     {
         return $this->run(function () use ($user, $branch, $header, $lines) {
+            $this->begin($branch->id);
             $header['exchange_rate'] = $this->rate($branch, $header['currency_code'], $header['date'], $header['exchange_rate'] ?? null);
 
             return $this->invoice($user, $branch, $header, $lines, $this->totals($lines, $header));
@@ -174,6 +179,7 @@ class Purchasing
     public function returnGoods(User $user, PurchaseInvoice $invoice, string $date, ?string $notes, array $quantities): PurchaseReturn
     {
         return $this->run(function () use ($user, $invoice, $date, $notes, $quantities) {
+            $this->begin($invoice->branch_id);
             $invoice = PurchaseInvoice::query()->lockForUpdate()->findOrFail($invoice->id);
             $this->ensure($date >= $invoice->date->format('Y-m-d'), __('تاريخ المرتجع يجب ألا يسبق تاريخ الفاتورة.'));
             $branch = $invoice->branch;
@@ -226,6 +232,7 @@ class Purchasing
     public function addCost(User $user, GoodsReceipt $receipt, array $data): LandedCost
     {
         return $this->run(function () use ($user, $receipt, $data) {
+            $this->begin($receipt->branch_id);
             $receipt = GoodsReceipt::query()->with('lines', 'warehouse', 'branch')->findOrFail($receipt->id);
             $branch = $receipt->branch;
             $this->ensure($data['date'] >= $receipt->date->format('Y-m-d'), __('تاريخ المصروف يجب ألا يسبق تاريخ الاستلام.'));
@@ -256,6 +263,7 @@ class Purchasing
     public function pay(User $user, Branch $branch, array $header, array $allocations): SupplierPayment
     {
         return $this->run(function () use ($user, $branch, $header, $allocations) {
+            $this->begin($branch->id);
             $this->journal->ensureOpen($branch, $header['date']);
             $rate = $header['exchange_rate'] = $this->rate($branch, $header['currency_code'], $header['date'], $header['exchange_rate'] ?? null);
             $payment = SupplierPayment::create($header + ['branch_id' => $branch->id, 'user_id' => $user->id, 'number' => $this->numbers->next($branch, 'supplier_payment', (int) substr($header['date'], 0, 4))]);
@@ -297,6 +305,7 @@ class Purchasing
     public function allocate(User $user, SupplierPayment $payment, string $date, array $allocations): void
     {
         $this->run(function () use ($user, $payment, $date, $allocations) {
+            $this->begin($payment->branch_id);
             $payment = SupplierPayment::query()->lockForUpdate()->findOrFail($payment->id);
             $this->ensure($payment->status === 'posted', __('السند ملغى من قبل.'));
             $this->ensure($date >= $payment->date->format('Y-m-d'), __('تاريخ التوزيع يجب ألا يسبق تاريخ السند.'));
@@ -355,6 +364,7 @@ class Purchasing
     public function cancelPayment(User $user, SupplierPayment $payment, string $date): void
     {
         $this->run(function () use ($user, $payment, $date) {
+            $this->begin($payment->branch_id);
             $payment = SupplierPayment::query()->lockForUpdate()->with('allocations')->findOrFail($payment->id);
             $this->ensure($payment->status === 'posted', __('السند ملغى من قبل.'));
             // قيد السند وقيود فروق العملة التي نشأت من توزيعه لاحقًا
@@ -411,47 +421,8 @@ class Purchasing
         return Amounts::allocate($goods, array_column($sums['lines'], 'net'));
     }
 
-    private function rate(Branch $branch, string $currency, string $date, ?string $rate): string
-    {
-        if ($currency === $branch->currency_code) {
-            return '1';
-        }
-        $rate = $rate ?: ExchangeRate::rateOn($branch->id, $currency, $date);
-        $this->ensure($rate !== null, __('أدخل سعر صرف العملة :v1.', ['v1' => $currency]));
-
-        return (string) $rate;
-    }
-
-    /** موجب = مدين، سالب = دائن. */
-    private function side(string $account, BigDecimal $amount): array
-    {
-        return ['account_id' => Account::system($account)->id, 'amount' => $amount];
-    }
-
     private function supplierSide(int $supplierId, BigDecimal $amount, string $currency, string $rate): array
     {
         return $this->side('payable', $amount) + ['currency_code' => $currency, 'exchange_rate' => $rate, 'party_type' => 'supplier', 'party_id' => $supplierId];
-    }
-
-    private function record(User $user, Branch $branch, string $date, string $description, Model $doc, array $sides): ?int
-    {
-        $lines = [];
-        foreach ($sides as $s) {
-            if (! $s['amount']->isZero()) {
-                $lines[] = ['debit' => $s['amount']->isPositive() ? (string) $s['amount'] : null, 'credit' => $s['amount']->isNegative() ? (string) $s['amount']->abs() : null] + $s;
-            }
-        }
-
-        return $lines === [] ? null : $this->journal->record($user, $branch, ['date' => $date, 'description' => $description, 'source_type' => class_basename($doc), 'source_id' => $doc->id], $lines)->id;
-    }
-
-    private function run(callable $work): mixed
-    {
-        return $this->current->asSystem(fn () => DB::transaction($work, 3));
-    }
-
-    private function ensure(bool $ok, string $message): void
-    {
-        $ok || throw ValidationException::withMessages(['purchase' => $message]);
     }
 }

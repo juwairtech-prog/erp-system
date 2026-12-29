@@ -6,6 +6,7 @@
 <form method="post" action="{{ $role->exists ? route('roles.update', $role) : route('roles.store') }}" class="card p-6 max-w-3xl space-y-6">
     @csrf @if ($role->exists) @method('put') @endif
     <x-input name="name" label="اسم الدور" :value="$role->name" required />
+    <x-input name="max_discount" label="أقصى خصم عند البيع %" :value="(float) $role->max_discount ?: null" inputmode="decimal" dir="ltr" hint="نسبة الخصم المسموحة عن السعر المسجل. الفارغ يعني البيع بالسعر المسجل أو أعلى." />
     @foreach (config('erp.permissions') as $group => $permissions)
         <fieldset>
             <legend class="mb-1 font-semibold">{{ __($group) }}</legend>

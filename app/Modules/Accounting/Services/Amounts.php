@@ -17,17 +17,24 @@ class Amounts
         $nets = array_map(fn ($l) => self::net($l), $lines);
         $subtotal = self::sum($nets);
         $shares = self::allocate($discount, $nets);
-        $result = [];
-        $tax = $total = BigDecimal::zero();
-        foreach ($nets as $i => $net) {
-            $net = $net->minus($shares[$i]);
-            $lineTax = $net->multipliedBy(($lines[$i]['tax_rate'] ?? null) ?: 0)->dividedBy(100, 2, RoundingMode::HalfUp);
-            $result[] = ['net' => $net, 'tax' => $lineTax];
-            $tax = $tax->plus($lineTax);
-            $total = $total->plus($net)->plus($lineTax);
+        $nets = array_map(fn ($net, $share) => $net->minus($share), $nets, $shares);
+        // الضريبة على مجموع كل نسبة ثم توزع على سطورها، فيطابق الإجمالي ما تشترطه الفاتورة الضريبية
+        $groups = $taxes = [];
+        foreach ($lines as $i => $line) {
+            $groups[(string) BigDecimal::of(($line['tax_rate'] ?? null) ?: 0)->toScale(2)][] = $i;
         }
+        $tax = BigDecimal::zero();
+        foreach ($groups as $rate => $members) {
+            $groupNets = array_map(fn ($i) => $nets[$i], $members);
+            $groupTax = self::sum($groupNets)->multipliedBy($rate)->dividedBy(100, 2, RoundingMode::HalfUp);
+            foreach (self::allocate($groupTax, $groupNets) as $k => $part) {
+                $taxes[$members[$k]] = $part;
+            }
+            $tax = $tax->plus($groupTax);
+        }
+        $result = array_map(fn ($i) => ['net' => $nets[$i], 'tax' => $taxes[$i]], array_keys($lines));
 
-        return ['lines' => $result, 'subtotal' => $subtotal, 'tax' => $tax, 'total' => $total];
+        return ['lines' => $result, 'subtotal' => $subtotal, 'tax' => $tax, 'total' => self::sum($nets)->plus($tax)];
     }
 
     /** الكمية × السعر بعد خصم السطر. */

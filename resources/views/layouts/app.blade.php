@@ -49,16 +49,9 @@
 <script>
     // يبقى موضع القائمة كما تركه المستخدم عند الانتقال بين الصفحات
     // النقر المزدوج لا يرسل المستند مرتين
-    document.addEventListener('submit', (e) => { if (e.defaultPrevented || e.target.method !== 'post') return; if (e.target.dataset.sent) return e.preventDefault(); e.target.dataset.sent = 1; });
+    document.addEventListener('submit', (e) => { if (e.defaultPrevented || e.target.method !== 'post' || 'download' in e.target.dataset) return; if (e.target.dataset.sent) return e.preventDefault(); e.target.dataset.sent = 1; });
     addEventListener('pageshow', () => document.querySelectorAll('form[data-sent]').forEach(f => delete f.dataset.sent));
     const side = document.getElementById('sidebar');
-    // كل الأقسام مفتوحة، ومن يطوي قسمًا يبقى مطويًا على جهازه
-    side.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' });
-    let folded = []; try { folded = JSON.parse(localStorage.getItem('folded') || '[]'); } catch {}
-    side.querySelectorAll('details').forEach(d => {
-        if (folded.includes(d.dataset.group) && ! d.querySelector('[aria-current]')) d.open = false;
-        d.addEventListener('toggle', () => { folded = folded.filter(g => g !== d.dataset.group).concat(d.open ? [] : [d.dataset.group]); try { localStorage.setItem('folded', JSON.stringify(folded)); } catch {} });
-    });
     try { side.scrollTop = sessionStorage.getItem('side') || 0; } catch {}
     side.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' });
     addEventListener('pagehide', () => { try { sessionStorage.setItem('side', side.scrollTop); } catch {} });

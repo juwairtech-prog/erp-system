@@ -15,6 +15,7 @@ use App\Modules\Core\Http\Controllers\SettingController;
 use App\Modules\Core\Http\Controllers\SetupController;
 use App\Modules\Core\Http\Controllers\UserController;
 use App\Modules\Core\Http\Controllers\LocaleController;
+use App\Modules\Core\Support\Menu;
 use App\Modules\Inventory\Http\Controllers\AdjustmentController;
 use App\Modules\Inventory\Http\Controllers\CountController;
 use App\Modules\Inventory\Http\Controllers\ItemController;
@@ -27,6 +28,17 @@ use App\Modules\Purchasing\Http\Controllers\PaymentController;
 use App\Modules\Purchasing\Http\Controllers\ReceiptController;
 use App\Modules\Purchasing\Http\Controllers\ReturnController;
 use App\Modules\Purchasing\Http\Controllers\SupplierController;
+use App\Modules\Core\Http\Controllers\BackupController;
+use App\Modules\Reports\Http\Controllers\ImportController;
+use App\Modules\Reports\Http\Controllers\StatementController;
+use App\Modules\Sales\Http\Controllers\CollectionController;
+use App\Modules\Sales\Http\Controllers\CustomerController;
+use App\Modules\Sales\Http\Controllers\DeliveryController;
+use App\Modules\Sales\Http\Controllers\InvoiceController as SalesInvoiceController;
+use App\Modules\Sales\Http\Controllers\OrderController as SalesOrderController;
+use App\Modules\Sales\Http\Controllers\PriceController;
+use App\Modules\Sales\Http\Controllers\ProfitController;
+use App\Modules\Sales\Http\Controllers\ReturnController as SalesReturnController;
 use Illuminate\Support\Facades\Route;
 
 Route::post('locale', LocaleController::class)->name('locale');
@@ -44,6 +56,13 @@ Route::middleware(['auth', 'account'])->group(function () {
     Route::put('password', [AuthController::class, 'updatePassword'])->middleware('throttle:10,1')->name('password.update');
 
     Route::get('/', HomeController::class)->name('home');
+    foreach (['reports' => 'reports', 'settings' => 'manage'] as $hub => $path) {
+        Route::get($path, function () use ($hub) {
+            abort_unless((bool) $groups = Menu::hub($hub), 403);
+
+            return view('hub', ['title' => $hub === 'reports' ? __('التقارير') : __('الإعدادات'), 'groups' => $groups]);
+        })->name("hub.$hub");
+    }
     Route::post('current-branch', [BranchController::class, 'switch'])->name('branches.switch');
 
     Route::get('branches', [BranchController::class, 'index'])->middleware('can:branches.view')->name('branches.index');
@@ -58,9 +77,10 @@ Route::middleware(['auth', 'account'])->group(function () {
     Route::put('settings', [SettingController::class, 'update'])->middleware('can:settings.manage')->name('settings.update');
 
     Route::resource('items', ItemController::class)->only(['create', 'store', 'edit', 'update'])->middleware('can:items.manage');
+    // يفحص المتحكم الصلاحية: يحتاج إليه البائع والمشتري أيضًا
+    Route::get('items/search', [ItemController::class, 'search'])->name('items.search');
     Route::middleware('can:inventory.view')->group(function () {
         Route::get('items', [ItemController::class, 'index'])->name('items.index');
-        Route::get('items/search', [ItemController::class, 'search'])->name('items.search');
         Route::get('items/{item}', [ItemController::class, 'show'])->name('items.show');
         Route::get('stock', StockController::class)->name('stock.index');
     });
@@ -97,6 +117,32 @@ Route::middleware(['auth', 'account'])->group(function () {
         Route::post('payments/{payment}/cancel', [PaymentController::class, 'cancel'])->name('payments.cancel');
         Route::post('payments/{payment}/allocate', [PaymentController::class, 'allocate'])->name('payments.allocate');
     });
+    Route::resource('customers', CustomerController::class)->only(['create', 'store', 'edit', 'update'])->middleware('can:customers.manage');
+    Route::resource('customers', CustomerController::class)->only(['index', 'show'])->middleware('can:customers.view');
+    Route::middleware('can:prices.manage')->group(function () {
+        Route::get('prices', [PriceController::class, 'index'])->name('prices.index');
+        Route::put('prices', [PriceController::class, 'update'])->name('prices.update');
+        Route::post('prices/suggest', [PriceController::class, 'suggest'])->middleware('can:inventory.cost')->name('prices.suggest');
+        Route::post('prices/copy', [PriceController::class, 'copy'])->name('prices.copy');
+    });
+    Route::resource('sales-orders', SalesOrderController::class)->only(['create', 'store', 'edit', 'update'])->middleware('can:sales.order');
+    Route::post('sales-orders/{sales_order}/status', [SalesOrderController::class, 'status'])->middleware('can:sales.approve')->name('sales-orders.status');
+    Route::resource('deliveries', DeliveryController::class)->only(['create', 'store'])->middleware('can:sales.deliver');
+    Route::resource('sales-invoices', SalesInvoiceController::class)->only(['create', 'store'])->middleware('can:sales.invoice');
+    Route::resource('sales-returns', SalesReturnController::class)->only(['create', 'store'])->middleware('can:sales.return');
+    Route::middleware('can:sales.view')->group(function () {
+        Route::resource('sales-orders', SalesOrderController::class)->only(['index', 'show']);
+        Route::resource('deliveries', DeliveryController::class)->only(['index', 'show']);
+        Route::resource('sales-invoices', SalesInvoiceController::class)->only(['index', 'show']);
+        Route::resource('sales-returns', SalesReturnController::class)->only(['index', 'show']);
+    });
+    Route::middleware('can:collections.manage')->group(function () {
+        Route::resource('collections', CollectionController::class)->only(['index', 'create', 'store', 'show'])->parameters(['collections' => 'receipt']);
+        foreach (['cancel', 'allocate', 'refund'] as $action) {
+            Route::post("collections/{receipt}/$action", [CollectionController::class, $action])->name("collections.$action");
+        }
+    });
+    Route::get('profit', ProfitController::class)->middleware('can:sales.profit')->name('reports.profit');
     Route::resource('taxes', TaxController::class)->only(['index', 'store', 'destroy'])->middleware('can:taxes.manage');
 
     Route::get('accounts', [AccountController::class, 'index'])->middleware('can:accounts.view')->name('accounts.index');
@@ -129,6 +175,22 @@ Route::middleware(['auth', 'account'])->group(function () {
     Route::middleware('can:reports.view')->group(function () {
         Route::get('trial-balance', [ReportController::class, 'trialBalance'])->name('reports.trial-balance');
         Route::get('statement', [ReportController::class, 'statement'])->name('reports.statement');
+    });
+
+    Route::middleware('can:reports.financial')->group(function () {
+        Route::get('income-statement', [StatementController::class, 'income'])->name('reports.income');
+        Route::get('balance-sheet', [StatementController::class, 'balance'])->name('reports.balance');
+        Route::get('tax-report', [StatementController::class, 'tax'])->name('reports.tax');
+        Route::get('aging/{party}', [StatementController::class, 'aging'])->whereIn('party', ['customers', 'suppliers'])->name('reports.aging');
+    });
+    Route::middleware('can:import.manage')->group(function () {
+        Route::get('import', [ImportController::class, 'show'])->name('import.show');
+        Route::get('import/template/{type}', [ImportController::class, 'template'])->whereIn('type', ['items', 'customers', 'suppliers'])->name('import.template');
+        Route::post('import', [ImportController::class, 'store'])->name('import.store');
+    });
+    Route::middleware('can:backup.manage')->group(function () {
+        Route::get('backup', [BackupController::class, 'show'])->name('backup.show');
+        Route::post('backup', [BackupController::class, 'download'])->middleware('throttle:10,1')->name('backup.download');
     });
 
     Route::get('audit', AuditLogController::class)->middleware('can:audit.view')->name('audit.index');

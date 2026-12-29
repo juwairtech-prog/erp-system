@@ -10,6 +10,7 @@ use App\Modules\Core\Models\Branch;
 use App\Modules\Core\Models\Currency;
 use App\Modules\Core\Support\CurrentBranch;
 use App\Modules\Purchasing\Models\Supplier;
+use App\Modules\Sales\Models\Customer;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -104,18 +105,20 @@ class JournalController
             'lines.*.description' => ['nullable', 'string', 'max:255'],
             'lines.*.currency_code' => ['nullable', 'exists:currencies,code'],
             'lines.*.exchange_rate' => ['nullable', 'numeric', 'decimal:0,8', 'gt:0', 'max:999999999'],
-            'lines.*.party_id' => ['nullable', Rule::exists('suppliers', 'id')],
+            'lines.*.party_id' => ['nullable', 'integer'],
             'lines.*.debit' => $money,
             'lines.*.credit' => $money,
         ]);
-        $payable = Account::system('payable')->id;
+        // سطور الموردين والعملاء تحمل اسم الطرف، حتى يطابق كشفه الحساب
+        [$payable, $receivable] = [Account::system('payable')->id, Account::system('receivable')->id];
         foreach ($data['lines'] as $i => $line) {
-            $isSupplier = (int) $line['account_id'] === $payable;
-            if ($isSupplier && ! ($line['party_id'] ?? null)) {
-                throw ValidationException::withMessages(["lines.$i.party_id" => __('اختر المورد في كل سطر على حساب الموردين.')]);
+            $type = [$payable => 'supplier', $receivable => 'customer'][(int) $line['account_id']] ?? null;
+            $id = $type ? ($line['party_id'] ?? null) : null;
+            if ($type && ! ($id && ($type === 'supplier' ? Supplier::class : Customer::class)::whereKey($id)->exists())) {
+                throw ValidationException::withMessages(["lines.$i.party_id" => $type === 'supplier' ? __('اختر المورد في كل سطر على حساب الموردين.') : __('اختر العميل في كل سطر على حساب العملاء.')]);
             }
-            $data['lines'][$i]['party_type'] = $isSupplier ? 'supplier' : null;
-            $data['lines'][$i]['party_id'] = $isSupplier ? $line['party_id'] : null;
+            $data['lines'][$i]['party_type'] = $type;
+            $data['lines'][$i]['party_id'] = $id;
         }
         $post = $request->input('action') === 'post' && $request->user()->can('journal.post');
 
@@ -126,7 +129,7 @@ class JournalController
             return $post ? $this->journal->post($saved, $request->user()) : $saved;
         }, 3);
 
-        return redirect()->route('journal.show', $entry)->with('ok', $post ? __('رُحّل القيد برقم :v1.', ['v1' => $entry->number]) : 'حُفظت المسودة. لن تظهر في التقارير قبل ترحيلها.');
+        return redirect()->route('journal.show', $entry)->with('ok', $post ? __('رُحّل القيد برقم :v1.', ['v1' => $entry->number]) : __('حُفظت المسودة. لن تظهر في التقارير قبل ترحيلها.'));
     }
 
     private function form(JournalEntry $entry, Branch $branch)
@@ -136,7 +139,10 @@ class JournalController
 
         return view('accounting.entry-form', [
             'entry' => $entry, 'branch' => $branch->loadMissing('currency'), 'rates' => $rates, 'currencies' => Currency::all(),
-            'suppliers' => Supplier::orderBy('name')->get(['id', 'name']), 'payable' => Account::system('payable')->id,
+            'parties' => [
+                Account::system('payable')->id => ['label' => __('اختر المورد'), 'list' => Supplier::orderBy('name')->get(['id', 'name'])],
+                Account::system('receivable')->id => ['label' => __('اختر العميل'), 'list' => Customer::orderBy('name')->get(['id', 'name'])->each(fn ($c) => $c->name = __($c->name))],
+            ],
             'accounts' => Account::manual()->orderBy('code')->get(['id', 'code', 'name']),
             'lines' => old('lines', $entry->exists ? $entry->lines->map(fn ($l) => [
                 'account_id' => $l->account_id, 'party_id' => $l->party_id, 'description' => $l->description, 'currency_code' => $l->currency_code, 'exchange_rate' => (float) $l->exchange_rate,

@@ -3,11 +3,13 @@
 namespace App\Modules\Inventory\Http\Controllers;
 
 use App\Modules\Core\Models\Setting;
+use App\Modules\Core\Support\CurrentBranch;
 use App\Modules\Inventory\Models\Item;
 use App\Modules\Inventory\Models\ItemCategory;
 use App\Modules\Inventory\Models\StockBalance;
 use App\Modules\Inventory\Models\StockMovement;
 use App\Modules\Inventory\Models\Unit;
+use App\Modules\Sales\Models\ItemPrice;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -31,14 +33,26 @@ class ItemController
     /** بحث سريع لسطور المستندات. */
     public function search(Request $request)
     {
+        $user = $request->user();
+        abort_unless($user->can('inventory.view') || $user->can('sales.order') || $user->can('sales.invoice') || $user->can('purchases.order') || $user->can('purchases.invoice'), 403);
         $term = $request->string('q')->trim()->limit(100, '')->value();
         if ($term === '') {
             return response()->json([]);
         }
         $items = Item::query()->with('unit')->where('is_active', true)->search($term)->orderByRaw('code_key = ? DESC', [Item::key($term)])->orderBy('code')->limit(15)->get();
-        $stock = StockBalance::query()->where('warehouse_id', $request->integer('warehouse_id'))->whereIn('item_id', $items->modelKeys())->pluck('quantity', 'item_id');
+        $stock = StockBalance::query()->whereIn('item_id', $items->modelKeys())
+            ->when($request->filled('warehouse_id'), fn ($q) => $q->where('warehouse_id', $request->integer('warehouse_id')))
+            ->groupBy('item_id')->selectRaw('item_id, SUM(quantity) as total')->pluck('total', 'item_id');
 
-        return response()->json($items->map(fn ($i) => ['id' => $i->id, 'code' => $i->code, 'name' => $i->name, 'unit' => __($i->unit->name), 'taxable' => $i->is_taxable, 'stock' => (float) ($stock[$i->id] ?? 0)]));
+        // نطاق الفرع يمنع قراءة أسعار فرع غير مسموح
+        $sale = $request->filled('branch_id');
+        $prices = $sale ? ItemPrice::where('branch_id', $request->integer('branch_id'))->whereIn('item_id', $items->modelKeys())->get()->keyBy('item_id') : collect();
+        $costs = $sale && $user->can('inventory.cost') ? StockBalance::query()->where('branch_id', $request->integer('branch_id'))->whereIn('item_id', $items->modelKeys())->where('quantity', '>', 0)
+            ->groupBy('item_id')->selectRaw('item_id, SUM(value) / SUM(quantity) as cost')->pluck('cost', 'item_id') : collect();
+
+        return response()->json($items->map(fn ($i) => [
+            'prices' => ['retail' => ($p = $prices->get($i->id))?->retail === null ? null : (float) $p->retail, 'wholesale' => $p?->wholesale === null ? null : (float) $p->wholesale],
+            'cost' => isset($costs[$i->id]) ? round((float) $costs[$i->id], 2) : null, 'id' => $i->id, 'code' => $i->code, 'name' => $i->name, 'unit' => __($i->unit->name), 'taxable' => $i->is_taxable, 'stock' => (float) ($stock[$i->id] ?? 0)]));
     }
 
     public function show(Request $request, Item $item)
@@ -48,6 +62,7 @@ class ItemController
         return view('inventory.item', [
             'item' => $item,
             'balances' => $item->balances()->with('warehouse.branch.currency')->where('quantity', '>', 0)->get(),
+            'prices' => ItemPrice::where('item_id', $item->id)->whereIn('branch_id', app(CurrentBranch::class)->available()->modelKeys())->get()->keyBy('branch_id'), 'branches' => app(CurrentBranch::class)->available(),
             'alternatives' => $item->alternatives()->withSum('balances as stock', 'quantity')->orderBy('code')->get(),
             'movements' => StockMovement::with('warehouse')->where('item_id', $item->id)->latest('id')->paginate(25),
         ]);

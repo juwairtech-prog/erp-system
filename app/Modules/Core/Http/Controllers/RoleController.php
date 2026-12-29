@@ -57,13 +57,14 @@ class RoleController
         // لا يمنح المستخدم صلاحية لا يملكها.
         $data = $request->validate([
             'name' => ['required', 'string', 'max:60', Rule::unique('roles')->ignore($role)],
+            'max_discount' => ['nullable', 'numeric', 'decimal:0,2', 'min:0', 'max:'.($request->user()->role->is_system ? 100 : (float) $request->user()->role->max_discount)],
             'permissions' => ['array'],
             'permissions.*' => [Rule::in($request->user()->role->permissions())],
         ]);
 
         DB::transaction(function () use ($role, $data) {
             $before = $role->exists ? $role->permissions() : [];
-            $role->fill(['name' => $data['name']])->save();
+            $role->fill(['name' => $data['name'], 'max_discount' => $data['max_discount'] ?? 0])->save();
             $role->syncPermissions($data['permissions'] ?? []);
             if ($before !== $role->permissions()) {
                 AuditLogger::log('permissions_changed', $role, ['old' => ['permissions' => $before], 'new' => ['permissions' => $role->permissions()]]);

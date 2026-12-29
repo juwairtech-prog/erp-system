@@ -28,7 +28,8 @@
         const totals = () => {
             const rows = [...form.querySelectorAll('tbody tr')].map(r => [...r.querySelectorAll('input:not([type=hidden])')].map(i => latin(i.value)));
             const nets = rows.map(([q, p, d]) => round(q * p * (1 - d / 100))), sum = nets.reduce((a, b) => a + b, 0), off = Math.min(latin(document.getElementById('discount').value), sum);
-            const vat = rows.reduce((t, r, i) => t + round((nets[i] - (sum ? off * nets[i] / sum : 0)) * r[3] / 100), 0);
+            const groups = {}; rows.forEach((r, i) => { groups[r[3]] = (groups[r[3]] ?? 0) + nets[i] - (sum ? off * nets[i] / sum : 0); });
+            const vat = Object.entries(groups).reduce((s, [t, n]) => s + round(n * t / 100), 0);
             show('sub', sum - off); show('vat', vat); show('grand', sum - off + vat);
         };
         form.addEventListener('input', totals); totals();

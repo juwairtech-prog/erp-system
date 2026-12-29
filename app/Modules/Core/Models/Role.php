@@ -11,13 +11,13 @@ class Role extends Model
 {
     use Auditable;
 
-    protected $fillable = ['name'];
+    protected $fillable = ['name', 'max_discount'];
 
     private ?array $permissionCache = null;
 
     protected function casts(): array
     {
-        return ['is_system' => 'boolean'];
+        return ['is_system' => 'boolean', 'max_discount' => 'decimal:2'];
     }
 
     public function users(): HasMany

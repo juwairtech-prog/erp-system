@@ -42,6 +42,7 @@ return [
         'warehouse_id' => 'المستودع المرسل', 'to_warehouse_id' => 'المستودع المستلم', 'account_id' => 'الحساب', 'lines.*.item_id' => 'الصنف', 'lines.*.quantity' => 'الكمية', 'lines.*.unit_cost' => 'تكلفة الوحدة', 'counted.*' => 'الكمية الفعلية',
         'supplier_id' => 'المورد', 'supplier_number' => 'رقم فاتورة المورد', 'due_date' => 'تاريخ الاستحقاق', 'expected_date' => 'التاريخ المتوقع', 'credit_days' => 'مهلة السداد', 'discount' => 'الخصم', 'amount' => 'المبلغ', 'tax' => 'الضريبة', 'reference' => 'المرجع', 'payer' => 'جهة الدفع', 'exchange_rate' => 'سعر الصرف',
         'lines.*.unit_price' => 'السعر', 'lines.*.discount_percent' => 'الخصم', 'lines.*.tax_rate' => 'الضريبة', 'quantity.*' => 'الكمية', 'allocations.*' => 'المبلغ المخصص',
+        'file' => 'الملف', 'current_password' => 'كلمة المرور الحالية', 'customer_id' => 'العميل', 'valid_until' => 'صلاحية العرض', 'price_type' => 'فئة السعر', 'credit_limit' => 'حد الائتمان', 'credit_currency' => 'عملة حد الائتمان', 'paid_account_id' => 'حساب القبض', 'paid_amount' => 'المبلغ المدفوع', 'max_discount' => 'أقصى خصم', 'prices.*.retail' => 'سعر التجزئة', 'prices.*.wholesale' => 'سعر الجملة', 'percent' => 'نسبة الربح', 'round' => 'التقريب',
         'effective_date' => 'تاريخ السريان', 'rate' => 'سعر الصرف', 'closed_through' => 'تاريخ الإقفال',
         'from' => 'من تاريخ', 'to' => 'إلى تاريخ', 'user_id' => 'المستخدم',
     ],

@@ -39,6 +39,21 @@ return [
             'purchases.return' => 'تسجيل مرتجعات الشراء',
             'payments.manage' => 'سندات الصرف للموردين',
         ],
+        'المبيعات' => [
+            'customers.view' => 'عرض العملاء وكشوف حساباتهم',
+            'customers.manage' => 'إضافة العملاء وتعديلهم',
+            'prices.manage' => 'تعديل أسعار البيع',
+            'sales.view' => 'عرض مستندات البيع',
+            'sales.order' => 'إعداد عروض الأسعار',
+            'sales.approve' => 'اعتماد طلبات البيع وإغلاقها',
+            'sales.deliver' => 'تسليم البضاعة للعملاء',
+            'sales.invoice' => 'تسجيل فواتير البيع',
+            'sales.return' => 'تسجيل مرتجعات البيع',
+            'collections.manage' => 'سندات القبض من العملاء',
+            'sales.below_cost' => 'البيع تحت التكلفة',
+            'sales.credit' => 'تجاوز حد ائتمان العميل',
+            'sales.profit' => 'عرض أرباح المبيعات',
+        ],
         'المحاسبة' => [
             'accounts.view' => 'عرض دليل الحسابات',
             'accounts.manage' => 'إضافة الحسابات وتعديلها',
@@ -49,14 +64,17 @@ return [
             'taxes.manage' => 'تعديل نسب الضريبة',
             'periods.manage' => 'إقفال الفترات وفتحها',
             'reports.view' => 'عرض ميزان المراجعة وكشف الحساب',
+            'reports.financial' => 'عرض القوائم المالية وأعمار الديون وتقرير الضريبة',
         ],
         'النظام' => [
             'settings.manage' => 'تعديل إعدادات الشركة',
+            'import.manage' => 'استيراد البيانات من Excel',
+            'backup.manage' => 'تنزيل النسخ الاحتياطية',
             'audit.view' => 'عرض سجل العمليات',
         ],
     ],
 
-    'company_wide' => ['branches.manage', 'roles.manage', 'settings.manage', 'accounts.manage'],
+    'company_wide' => ['import.manage', 'backup.manage', 'branches.manage', 'roles.manage', 'settings.manage', 'accounts.manage'],
 
     'business_types' => [
         'auto_parts' => 'قطع غيار سيارات',

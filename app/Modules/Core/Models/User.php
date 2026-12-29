@@ -72,6 +72,6 @@ class User extends Authenticatable
             return $this->role->is_system;
         }
 
-        return array_diff($role->permissions(), $this->role->permissions()) === [];
+        return $this->role->is_system || ((float) $role->max_discount <= (float) $this->role->max_discount && array_diff($role->permissions(), $this->role->permissions()) === []);
     }
 }

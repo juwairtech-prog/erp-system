@@ -1,0 +1,3 @@
+<tr class="{{ $strong ?? false ? 'font-bold bg-canvas' : '' }}"><td>{{ $label }}</td>@foreach ($branches as $b)<td class="num whitespace-nowrap"><bdi dir="ltr" class="{{ $values[$b->id] < 0 ? 'text-red-700' : '' }}">@money($values[$b->id])</bdi></td>@endforeach
+@isset($elimination)<td class="num whitespace-nowrap"><bdi dir="ltr">{{ $elimination ? number_format($elimination, 2) : '' }}</bdi></td>@endisset
+@if ($branches->count() > 1)<td class="num whitespace-nowrap font-semibold"><bdi dir="ltr" class="{{ $values['total'] + ($elimination ?? 0) < 0 ? 'text-red-700' : '' }}">@money($values['total'] + ($elimination ?? 0))</bdi></td>@endif</tr>
