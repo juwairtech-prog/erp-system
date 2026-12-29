@@ -1,11 +1,11 @@
 @extends('layouts.app')
 @section('title', __('سلف الموظفين'))
 @section('content')
-<details class="card mb-6" @if ($errors->any()) open @endif><summary class="p-4 font-semibold cursor-pointer text-brand">{{ __('صرف سلفة') }}</summary>
+<details class="card mb-6" @if ($errors->any() || request('employee_id')) open @endif><summary class="p-4 font-semibold cursor-pointer text-brand">{{ __('صرف سلفة') }}</summary>
 <form method="post" action="{{ route('advances.store') }}" class="px-6 pb-6 grid sm:grid-cols-2 lg:grid-cols-3 gap-5">@csrf
-    <x-select name="employee_id" label="الموظف" :options="['' => __('اختر الموظف')] + $employees->mapWithKeys(fn ($e) => [$e->id => $e->number.' - '.$e->name])->all()" />
-    <x-input name="date" label="التاريخ" type="date" :value="now()->format('Y-m-d')" required /><x-input name="amount" label="المبلغ" required inputmode="decimal" dir="ltr" />
-    <x-input name="monthly" label="القسط الشهري" required inputmode="decimal" dir="ltr" hint="يُخصم من راتبه كل شهر حتى تنتهي." />
+    <x-select name="employee_id" label="الموظف" :options="['' => __('اختر الموظف')] + $employees->mapWithKeys(fn ($e) => [$e->id => $e->number.' - '.$e->name])->all()" :value="request('employee_id')" />
+    <x-input name="date" label="التاريخ" type="date" :value="now()->format('Y-m-d')" required /><x-input name="amount" label="المبلغ" :value="request('amount')" required inputmode="decimal" dir="ltr" />
+    <x-input name="monthly" label="القسط الشهري" :value="request('monthly')" required inputmode="decimal" dir="ltr" hint="يُخصم من راتبه كل شهر حتى تنتهي." />
     <x-select name="account_id" label="الدفع من" :options="$accounts->mapWithKeys(fn ($a) => [$a->id => $a->code.' - '.__($a->name)])" /><x-input name="notes" label="ملاحظات" />
     <div><button class="btn">{{ __('صرف السلفة') }}</button></div>
 </form></details>

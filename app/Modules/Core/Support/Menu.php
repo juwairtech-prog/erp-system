@@ -12,6 +12,14 @@ class Menu
     public static function groups(): array
     {
         $groups = [
+            __('مكتبي') => [
+                ['me', __('حسابي'), 'me.see', ['me', 'me.*']],
+                ['requests.index', __('طلباتي'), 'me.see', ['requests.index', 'requests.create', 'requests.show']],
+                ['messages.index', __('الرسائل'), null, 'messages.*'],
+                ['assistant', __('المساعد'), null, 'assistant'],
+                ['letters.index', __('خطابات الشركة'), 'letters.manage', 'letters.*'],
+                ['emails.index', __('البريد الإلكتروني'), 'mail.send', 'emails.*'],
+            ],
             __('المبيعات') => [
                 ['sales-invoices.index', __('فواتير البيع'), 'sales.view', 'sales-invoices.*'],
                 ['sales-orders.index', __('العروض والطلبات'), 'sales.view', 'sales-orders.*'],
@@ -40,6 +48,7 @@ class Menu
             __('الموارد البشرية') => [
                 ['employees.index', __('الموظفون'), 'hr.view', 'employees.*'],
                 ['attendance.index', __('الحضور'), 'hr.attendance', 'attendance.*'],
+                ['requests.review', __('طلبات الموظفين'), 'hr.requests', 'requests.review'],
                 ['leaves.index', __('الإجازات'), 'hr.leaves', 'leaves.*'],
                 ['advances.index', __('السلف'), 'hr.advances', 'advances.*'],
                 ['payrolls.index', __('الرواتب'), 'hr.payroll', 'payrolls.*'],
@@ -61,7 +70,9 @@ class Menu
                 ['reports.statement', __('كشف حساب'), 'reports.view', 'reports.statement'],
             ],
             __('الإعدادات') => [
-                ['settings.edit', __('إعدادات الشركة'), 'settings.manage', 'settings.*'],
+                ['settings.edit', __('بيانات الشركة'), 'settings.manage', 'settings.*'],
+                ['integrations', __('التكاملات'), 'settings.manage', 'integrations*'],
+                ['templates.index', __('قوالب ومهارات المساعد'), 'settings.manage', ['templates.*', 'skills.*']],
                 ['branches.index', __('الفروع'), 'branches.view', 'branches.*'],
                 ['users.index', __('المستخدمون'), 'users.view', 'users.*'],
                 ['roles.index', __('الأدوار والصلاحيات'), 'roles.manage', 'roles.*'],
@@ -71,9 +82,8 @@ class Menu
             ],
         ];
         $user = Auth::user();
-        // لوحة بيع النظام تظهر لمدير النظام في الشركة الأساسية وحده
-        if ($user->role->is_system && app(Tenancy::class)->company()?->isOwner()) {
-            $groups[__('الإعدادات')][] = ['platform.start', __('اشتراكات الشركات'), null, 'platform.start'];
+        if (! app(Tenancy::class)->company()?->isOwner()) {
+            $groups[__('الإعدادات')][] = ['subscription', __('اشتراكنا'), 'settings.manage', 'subscription'];
         }
 
         return array_filter(array_map(fn ($items) => array_values(array_filter($items, fn ($i) => ! $i[2] || $user->can($i[2]))), $groups));

@@ -1,0 +1,1 @@
+<span class="font-semibold {{ ['approved' => 'text-teal-800', 'pending' => 'text-amber-800', 'rejected' => 'text-red-700'][$r->status] ?? 'text-muted' }}">{{ __(App\Modules\Office\Models\EmployeeRequest::STATUSES[$r->status]) }}</span>

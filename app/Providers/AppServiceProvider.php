@@ -29,6 +29,7 @@ class AppServiceProvider extends ServiceProvider
     {
         $this->app->scoped(CurrentBranch::class);
         $this->app->scoped(Tenancy::class);
+        $this->app->scoped(\App\Modules\Core\Services\Storage::class);
         // يقلل تعارض الأقفال عند حفظ مستخدمين كثيرين في اللحظة نفسها.
         config(['database.connections.mysql.isolation_level' => 'READ COMMITTED']);
         // الجلسات والذاكرة المؤقتة في القاعدة الأساسية دائمًا، لأنها تُقرأ قبل معرفة الشركة
@@ -49,6 +50,8 @@ class AppServiceProvider extends ServiceProvider
 
         // أمين المستودع يفتح الاستلام والتسليم دون فواتيرهما وأسعارهما
         Gate::define('receipts.see', fn (User $user) => $user->hasPermission('purchases.view') || $user->hasPermission('purchases.receive'));
+        // شاشات الموظف الشخصية. مدير النظام ليس موظفًا
+        Gate::define('me.see', fn (User $user) => $user->employee !== null);
         Gate::define('deliveries.see', fn (User $user) => $user->hasPermission('sales.view') || $user->hasPermission('sales.deliver'));
 
         // لكل فرع جديد مستودع جاهز ونسبة ضريبة أولى
@@ -61,6 +64,7 @@ class AppServiceProvider extends ServiceProvider
         Blade::directive('money', fn ($e) => "<?php echo number_format((float) ($e), 2); ?>");
         Blade::directive('qty', fn ($e) => "<?php echo rtrim(rtrim(number_format((float) ($e), 3), '0'), '.'); ?>");
 
+        RateLimiter::for('devices', fn (Request $r) => Limit::perMinute(240)->by($r->query('SN').'|'.$r->ip()));
         RateLimiter::for('login', fn (Request $r) => [
             Limit::perMinute(5)->by(mb_strtolower((string) $r->input('username')).'|'.$r->ip()),
             Limit::perMinute(30)->by($r->ip()),

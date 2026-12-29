@@ -48,5 +48,7 @@
         #sidebar .nav-main { padding-block: 0.4rem; }
         #sidebar .nav { padding-block: 0.25rem; font-size: 0.9375rem; }
     }
+    .badge { @apply inline-flex items-center justify-center min-w-5 h-5 px-1.5 rounded-full bg-amber-300 text-ink text-xs font-bold tabular-nums; }
+    [hidden] { display: none !important; }
     .num { @apply tabular-nums; unicode-bidi: isolate; }
 }

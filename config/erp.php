@@ -11,6 +11,12 @@ return [
     // قاعدة كل شركة جديدة: البادئة ثم رقمها
     'company_database_prefix' => env('DB_DATABASE', 'erp').'_c',
 
+    // مجلد دائم على الخادم للمرفقات والنسخ. الفارغ يعني أنه غير متاح
+    'files_path' => env('ERP_FILES_PATH'),
+
+    // فعّله على خادم الشركة نفسها فقط، ليتصل النظام بأجهزة داخل شبكتها
+    'allow_private_hosts' => (bool) env('ERP_ALLOW_PRIVATE_HOSTS', false),
+
     'permissions' => [
         'الفروع' => [
             'branches.view' => 'عرض الفروع',
@@ -65,6 +71,12 @@ return [
             'hr.advances' => 'صرف السلف وتحصيلها',
             'hr.payroll' => 'رؤية الرواتب وإعداد المسير',
             'hr.payroll_post' => 'ترحيل الرواتب وصرفها',
+            'hr.requests' => 'البت في طلبات الموظفين',
+        ],
+        'المكتب' => [
+            'letters.manage' => 'إصدار خطابات الشركة الرسمية',
+            'mail.send' => 'إرسال بريد إلكتروني باسم الشركة',
+            'messages.all' => 'مراسلة كل الموظفين والأقسام',
         ],
         'المحاسبة' => [
             'accounts.view' => 'عرض دليل الحسابات',

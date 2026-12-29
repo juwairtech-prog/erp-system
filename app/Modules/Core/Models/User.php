@@ -3,9 +3,11 @@
 namespace App\Modules\Core\Models;
 
 use App\Modules\Core\Support\Auditable;
+use App\Modules\HR\Models\Employee;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 
 class User extends Authenticatable
@@ -23,6 +25,12 @@ class User extends Authenticatable
     public function role(): BelongsTo
     {
         return $this->belongsTo(Role::class);
+    }
+
+    /** ملف الموظف صاحب هذا الحساب. مدير النظام ليس موظفًا. */
+    public function employee(): HasOne
+    {
+        return $this->hasOne(Employee::class)->withoutGlobalScopes();
     }
 
     public function branches(): BelongsToMany

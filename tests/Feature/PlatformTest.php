@@ -67,6 +67,12 @@ class PlatformTest extends TestCase
         return Company::where('code', $code)->sole();
     }
 
+    /** شركة غيّر مديرها كلمة المرور المؤقتة. */
+    private function settled(string $code): Company
+    {
+        return tap($this->make($code), fn ($c) => app(Tenancy::class)->run($c, fn () => User::query()->update(['must_change_password' => false])));
+    }
+
     private function enter(string $code, string $password = 'temp12345')
     {
         $this->visitor()->get("c/$code")->assertRedirect(route('login'));
@@ -205,18 +211,24 @@ class PlatformTest extends TestCase
         $this->assertSame(['main', 'alnoor'], app(Companies::class)->migrateAll());
     }
 
-    public function test_only_owner_admin_opens_panel_account(): void
+    public function test_portal_is_separate_from_every_company(): void
     {
-        $this->visitor()->actingAs(User::first())->get('subscriptions')->assertOk();
+        // مدير نظام الشركة لا يصل إلى البوابة، ولا رابط لها في نظامه
+        $this->visitor()->actingAs(User::first())->get('subscriptions')->assertNotFound();
+        $this->get('settings')->assertOk()->assertDontSee('/platform');
+        $this->get('platform')->assertRedirect(route('platform.login'));
         $data = ['username' => 'owner', 'password' => 'panel-secret-1', 'password_confirmation' => 'panel-secret-1'];
-        $this->post('subscriptions', $data + ['current_password' => 'no'])->assertSessionHasErrors('current_password');
-        $this->post('subscriptions', $data + ['current_password' => 'secret123'])->assertRedirect(route('platform.login'));
+        config(['erp.setup_key' => null]);
+        $this->visitor()->post('platform/setup', $data + ['setup_key' => 'x'])->assertSessionHasErrors('setup_key');
+        config(['erp.setup_key' => 'server-key']);
+        $this->post('platform/setup', $data + ['setup_key' => 'no'])->assertSessionHasErrors('setup_key');
+        $this->post('platform/setup', $data + ['setup_key' => 'server-key'])->assertRedirect(route('platform.login'));
         $this->visitor()->post('platform/login', ['username' => 'owner', 'password' => 'secret123'])->assertSessionHasErrors('username');
         $this->post('platform/login', ['username' => 'owner', 'password' => 'panel-secret-1'])->assertRedirect(route('platform.home'));
         $c = $this->make('alnoor');
         foreach (['ar', 'en'] as $locale) {
             $this->platform()->withSession(['locale' => $locale]);
-            foreach (['platform', 'platform/companies/create', "platform/companies/{$c->id}", "platform/companies/{$c->id}/edit", 'company'] as $page) {
+            foreach (['platform', 'platform/companies/create', "platform/companies/{$c->id}", "platform/companies/{$c->id}/edit", 'platform/requests', 'platform/account', 'platform/setup', 'company'] as $page) {
                 $html = $this->get($page)->assertOk()->getContent();
                 if ($locale === 'en') {
                     $text = html_entity_decode(strip_tags(preg_replace('~<script.*?</script>~s', '', $html)));
@@ -224,5 +236,55 @@ class PlatformTest extends TestCase
                 }
             }
         }
+    }
+
+    public function test_company_asks_provider_and_reads_the_reply(): void
+    {
+        $x = $this->settled('alnoor');
+        $y = $this->settled('alfajr');
+        $this->enter('alnoor');
+        $this->get('subscription')->assertOk();
+        $this->post('subscription', ['type' => 'renew', 'contact' => '0500000000', 'body' => 'نريد التجديد سنة'])->assertSessionHasNoErrors();
+        $r = \App\Modules\Platform\Models\CompanyRequest::sole();
+        $this->assertSame($x->id, $r->company_id);
+        $this->platform()->get('platform/requests')->assertOk()->assertSee('نريد التجديد سنة');
+        $this->post("platform/requests/{$r->id}/reply", ['reply' => 'تم التجديد'])->assertSessionHasNoErrors();
+        $this->enter('alnoor');
+        $this->get('subscription')->assertSee('تم التجديد');
+        $this->enter('alfajr');
+        $this->get('subscription')->assertOk()->assertDontSee('نريد التجديد سنة');
+        $this->assertNotNull($y);
+    }
+
+    /** بصمة جهاز شركة تصل إلى قاعدتها وحدها، حتى وهي موقوفة، ولا تأخذ شركة جهاز غيرها. */
+    public function test_device_belongs_to_one_company(): void
+    {
+        $x = $this->settled('alnoor');
+        $this->settled('alfajr');
+        foreach (['alnoor' => true, 'alfajr' => false] as $code => $ok) {
+            $this->enter($code);
+            $branch = app(Tenancy::class)->run(Company::where('code', $code)->sole(), fn () => Branch::value('id'));
+            $this->post('current-branch', ['branch_id' => $branch]);
+            $r = $this->post('attendance/devices', ['branch_id' => $branch, 'name' => 'd', 'serial' => 'SER12345']);
+            $ok ? $r->assertSessionHasNoErrors() : $r->assertSessionHasErrors('serial');
+        }
+        $this->platform()->post("platform/companies/{$x->id}/suspend");
+        $this->visitor()->call('POST', 'iclock/cdata?SN=SER12345&table=ATTLOG', [], [], [], ['CONTENT_TYPE' => 'text/plain'], "7\t2026-02-28 08:00:00\t0\n")->assertOk();
+        $count = fn ($c) => app(Tenancy::class)->run($c, fn () => DB::table('attendance_punches')->count());
+        $this->assertSame([1, 0], [$count($x), $count(Company::where('code', 'alfajr')->sole())]);
+    }
+
+    public function test_nightly_backup_covers_each_company_that_chose_it(): void
+    {
+        $dir = sys_get_temp_dir().'/erp-night-'.bin2hex(random_bytes(4));
+        config(['erp.files_path' => $dir]);
+        $x = $this->settled('alnoor');
+        $this->settled('alfajr');
+        app(Tenancy::class)->run($x, fn () => Setting::put('backup_target', 'server'));
+        $this->visitor()->artisan('erp:nightly-backup')->assertSuccessful();
+        $files = glob("$dir/company-*/backups/*.gz");
+        $this->assertCount(1, $files);
+        $this->assertStringContainsString("company-{$x->id}/", $files[0]);
+        \Illuminate\Support\Facades\File::deleteDirectory($dir);
     }
 }

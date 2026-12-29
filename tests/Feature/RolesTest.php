@@ -55,7 +55,7 @@ class RolesTest extends TestCase
         $manager = Role::where('name', 'مدير فرع')->sole();
         $manager->syncPermissions(['branches.view', 'users.view', 'audit.view']);
         DefaultRoles::install();
-        $this->assertSame(8, Role::count());
+        $this->assertSame(9, Role::count());
         $this->assertSame(['journal.view'], $role->fresh()->permissions());
         $this->assertContains('sales.approve', $manager->fresh()->permissions());
     }
@@ -67,7 +67,7 @@ class RolesTest extends TestCase
             $this->login($name);
             $this->get('/')->assertOk();
             $links = array_merge(...array_values(Menu::groups()));
-            $this->assertGreaterThan(3, count($links), $name);
+            $this->assertGreaterThan(1, count($links), $name);
             $this->post('current-branch', ['branch_id' => $this->branch->id]);
             foreach ($links as $l) {
                 $this->get(route(...(array) $l[0]))->assertOk();

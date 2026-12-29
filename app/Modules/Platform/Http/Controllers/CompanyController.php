@@ -12,7 +12,6 @@ use App\Modules\Platform\Models\CompanyEvent;
 use App\Modules\Platform\Services\Companies;
 use App\Modules\Platform\Services\Tenancy;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
 
@@ -33,7 +32,6 @@ class CompanyController
             'companies' => $all->sortBy(fn ($c) => [$c->isOwner() ? 0 : 1, $c->ends_on?->format('Y-m-d') ?? '9999'])->values(),
             'counts' => ['active' => $paying->filter->isOpen()->count(), 'soon' => $paying->filter(fn ($c) => $c->isOpen() && $c->daysLeft() !== null && $c->daysLeft() <= 30)->count(), 'closed' => $paying->reject->isOpen()->count()],
             'income' => CompanyEvent::whereNotNull('amount')->where('created_at', '>=', now()->startOfYear())->groupBy('currency_code')->selectRaw('currency_code, SUM(amount) as total')->pluck('total', 'currency_code'),
-            'support' => DB::connection('platform')->table('platform_settings')->where('key', 'support')->value('value'),
         ]);
     }
 

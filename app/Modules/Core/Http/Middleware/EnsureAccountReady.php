@@ -16,7 +16,9 @@ class EnsureAccountReady
     {
         $user = $request->user();
 
-        if (! $user->is_active) {
+        // من انتهت خدمته يتوقف دخوله بعد آخر يوم عمل
+        $left = $user->employee?->left_on;
+        if (! $user->is_active || ($left && $left->format('Y-m-d') < now()->format('Y-m-d'))) {
             Auth::logout();
             // يبقى الجهاز على شركته بعد الخروج
             $request->session()->invalidate();

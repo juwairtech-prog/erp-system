@@ -10,12 +10,17 @@
         <x-input name="job_title" label="المسمى الوظيفي" :value="$employee->job_title" />
         <x-input name="department" label="القسم" :value="$employee->department" />
         <x-input name="phone" label="الهاتف" type="tel" :value="$employee->phone" dir="ltr" />
+        <x-input name="email" label="البريد الإلكتروني" type="email" :value="$employee->email" dir="ltr" />
         <x-input name="nationality" label="الجنسية" :value="$employee->nationality" />
         <x-input name="id_number" label="رقم الهوية أو الإقامة" :value="$employee->id_number" dir="ltr" />
         <x-input name="hired_on" label="تاريخ التعيين" type="date" :value="$employee->hired_on?->format('Y-m-d')" required />
         <x-input name="left_on" label="آخر يوم عمل" type="date" :value="$employee->left_on?->format('Y-m-d')" hint="يُملأ عند انتهاء الخدمة فقط." />
         <x-input name="annual_leave" label="أيام الإجازة السنوية" :value="(float) $employee->annual_leave" required inputmode="decimal" dir="ltr" />
         <x-input name="opening_leave" label="رصيد إجازات سابق" :value="(float) $employee->opening_leave ?: null" inputmode="decimal" dir="ltr" hint="بالزيادة أو النقص عن المكتسب منذ التعيين." />
+        @if ($shifts->isNotEmpty())<x-select name="shift_id" label="الدوام" :options="['' => __('بلا دوام محدد')] + $shifts->all()" :value="$employee->shift_id" :required="false" />@endif
+        <x-input name="device_code" label="رقمه في جهاز البصمة" :value="$employee->device_code" dir="ltr" />
+        <x-input name="bank_name" label="البنك" :value="$employee->bank_name" />
+        <x-input name="bank_account" label="رقم الحساب أو الآيبان" :value="$employee->bank_account" dir="ltr" />
         <x-input name="notes" label="ملاحظات" :value="$employee->notes" />
     </div>
     @can('hr.payroll')

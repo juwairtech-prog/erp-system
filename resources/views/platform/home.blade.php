@@ -15,8 +15,4 @@
 <td class="whitespace-nowrap">@if ($c->daysLeft() !== null)<bdi dir="ltr" class="num {{ $c->daysLeft() < 0 ? 'text-red-700' : '' }}">{{ $c->daysLeft() }}</bdi> {{ __('يومًا') }}@endif</td><td>@include('platform.state', ['company' => $c])</td></tr>
 @endforeach
 </tbody></table></div>
-<form method="post" action="{{ route('platform.support') }}" class="card p-6 mt-8 max-w-xl space-y-4">@csrf @method('put')
-    <x-input name="support" label="بيانات التواصل معك" :value="$support" hint="تظهر للشركة عند توقف اشتراكها أو قرب انتهائه. مثال: للتجديد واتساب 05xxxxxxxx" />
-    <button class="btn-quiet">{{ __('حفظ') }}</button>
-</form>
 @endsection

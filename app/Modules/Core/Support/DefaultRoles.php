@@ -18,7 +18,7 @@ class DefaultRoles
             // كل الصلاحيات عدا إدارة الدخول والنسخة الاحتياطية الكاملة
             'المدير العام' => ['discount' => 100, 'permissions' => array_values(array_diff(Role::allPermissions(), ['users.manage', 'roles.manage', 'backup.manage']))],
             'مدير فرع' => ['discount' => 15, 'permissions' => [...$sales, ...$purchases, ...$store, 'sales.approve', 'sales.return', 'sales.credit', 'sales.profit', 'prices.manage', 'purchases.approve', 'payments.manage',
-                'items.manage', 'inventory.cost', 'stock.adjust', 'stock.count_post', 'journal.view', 'reports.view', 'reports.financial', 'branches.view', 'users.view', 'audit.view', 'hr.view', 'hr.attendance', 'hr.leaves']],
+                'items.manage', 'inventory.cost', 'stock.adjust', 'stock.count_post', 'journal.view', 'reports.view', 'reports.financial', 'branches.view', 'users.view', 'audit.view', 'hr.view', 'hr.attendance', 'hr.leaves', 'letters.manage', 'messages.all']],
             'موظف مبيعات' => ['discount' => 5, 'permissions' => [...$sales, 'inventory.view']],
             'موظف مشتريات' => ['discount' => 0, 'permissions' => [...$purchases, 'inventory.view', 'items.manage']],
             'أمين مستودع' => ['discount' => 0, 'permissions' => $store],
@@ -26,7 +26,9 @@ class DefaultRoles
                 'payments.manage', 'collections.manage', 'customers.view', 'suppliers.view', 'sales.view', 'sales.profit', 'purchases.view', 'purchases.invoice', 'inventory.view', 'inventory.cost',
                 'hr.view', 'hr.advances', 'hr.payroll', 'hr.payroll_post']],
             // يعد المسير، ويصرفه المحاسب
-            'موظف موارد بشرية' => ['discount' => 0, 'permissions' => ['hr.view', 'hr.manage', 'hr.attendance', 'hr.leaves', 'hr.payroll']],
+            'موظف موارد بشرية' => ['discount' => 0, 'permissions' => ['hr.view', 'hr.manage', 'hr.attendance', 'hr.leaves', 'hr.payroll', 'hr.requests', 'letters.manage', 'mail.send', 'messages.all']],
+            // حسابه وطلباته ورسائله فقط
+            'موظف' => ['discount' => 0, 'permissions' => []],
         ];
     }
 

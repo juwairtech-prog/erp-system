@@ -1,15 +1,19 @@
 @extends('layouts.app')
 @section('title', $employee->name)
-@section('actions')@can('hr.manage')<a class="btn-quiet" href="{{ route('employees.edit', $employee) }}">{{ __('تعديل') }}</a>@endcan @endsection
+@section('actions')<div class="flex flex-wrap gap-3">@if (! $employee->user && auth()->user()->can('users.manage'))<a class="btn" href="{{ route('users.create', ['employee' => $employee->id]) }}">{{ __('إنشاء حساب دخول') }}</a>@endif @can('hr.manage')<a class="btn-quiet" href="{{ route('employees.edit', $employee) }}">{{ __('تعديل') }}</a>@endcan</div>@endsection
 @section('content')
 <dl class="mb-6 grid grid-cols-2 md:grid-cols-4 gap-x-6 gap-y-4">
     <div><dt class="text-sm text-muted">{{ __('الرقم الوظيفي') }}</dt><dd class="font-semibold">{{ $employee->number }}</dd></div>
+    <div><dt class="text-sm text-muted">{{ __('حساب الدخول') }}</dt><dd class="font-semibold">@if ($employee->user)<bdi dir="ltr">{{ $employee->user->username }}</bdi>@unless ($employee->user->is_active) <span class="text-red-700">{{ __('موقوف') }}</span>@endunless @else<span class="text-amber-800">{{ __('لا يوجد') }}</span>@endif</dd></div>
     <div><dt class="text-sm text-muted">{{ __('الفرع') }}</dt><dd class="font-semibold">{{ $employee->branch->name }}</dd></div>
     @if ($employee->job_title)<div><dt class="text-sm text-muted">{{ __('المسمى الوظيفي') }}</dt><dd class="font-semibold">{{ $employee->job_title }}</dd></div>@endif
     @if ($employee->department)<div><dt class="text-sm text-muted">{{ __('القسم') }}</dt><dd class="font-semibold">{{ $employee->department }}</dd></div>@endif
     <div><dt class="text-sm text-muted">{{ __('تاريخ التعيين') }}</dt><dd class="font-semibold"><bdi dir="ltr" class="num">{{ $employee->hired_on->format('Y-m-d') }}</bdi></dd></div>
     @if ($employee->left_on)<div><dt class="text-sm text-muted">{{ __('آخر يوم عمل') }}</dt><dd class="font-semibold"><bdi dir="ltr" class="num">{{ $employee->left_on->format('Y-m-d') }}</bdi></dd></div>@endif
     @if ($employee->phone)<div><dt class="text-sm text-muted">{{ __('الهاتف') }}</dt><dd class="font-semibold"><bdi dir="ltr">{{ $employee->phone }}</bdi></dd></div>@endif
+    @if ($employee->email)<div><dt class="text-sm text-muted">{{ __('البريد الإلكتروني') }}</dt><dd class="font-semibold break-words"><bdi dir="ltr">{{ $employee->email }}</bdi></dd></div>@endif
+    @if ($employee->shift)<div><dt class="text-sm text-muted">{{ __('الدوام') }}</dt><dd class="font-semibold">{{ $employee->shift->name }}</dd></div>@endif
+    @if ($employee->bank_account && auth()->user()->can('hr.payroll'))<div><dt class="text-sm text-muted">{{ __('الحساب البنكي') }}</dt><dd class="font-semibold">{{ $employee->bank_name }} <bdi dir="ltr" class="num">{{ $employee->bank_account }}</bdi></dd></div>@endif
     @if ($employee->nationality)<div><dt class="text-sm text-muted">{{ __('الجنسية') }}</dt><dd class="font-semibold">{{ $employee->nationality }}</dd></div>@endif
     @if ($employee->id_number && auth()->user()->can('hr.manage'))<div><dt class="text-sm text-muted">{{ __('رقم الهوية أو الإقامة') }}</dt><dd class="font-semibold"><bdi dir="ltr">{{ $employee->id_number }}</bdi></dd></div>@endif
     <div><dt class="text-sm text-muted">{{ __('رصيد الإجازة السنوية') }}</dt><dd class="font-semibold"><bdi dir="ltr" class="num">{{ $employee->leaveBalance() }}</bdi> {{ __('يوم') }}</dd></div>

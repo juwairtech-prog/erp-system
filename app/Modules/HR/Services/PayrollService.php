@@ -80,34 +80,7 @@ class PayrollService
         $leaves = Leave::whereIn('employee_id', $employees->modelKeys())->where('status', 'approved')->where('from_date', '<=', $range[1])->where('to_date', '>=', $range[0])->get()->groupBy('employee_id');
 
         foreach ($employees as $e) {
-            [$from, $to] = [max($start, $e->hired_on), min($end, $e->left_on ?? $end)];
-            // الشهر الكامل 30 يومًا، والناقص بعدد أيامه الفعلية
-            $days = $from->equalTo($start) && $to->equalTo($end) ? 30 : min(30, (int) $from->diffInDays($to) + 1);
-            $off = $leaves->get($e->id, collect());
-            $records = $attendance->get($e->id, collect())->filter(fn ($a) => $a->date->betweenIncluded($from, $to));
-            $absent = $records->filter(fn ($a) => $a->absent && ! $off->contains(fn ($l) => $a->date->betweenIncluded($l->from_date, $l->to_date)))->count();
-            foreach ($off->where('type', 'unpaid') as $l) {
-                [$a, $b] = [max($from, $l->from_date), min($to, $l->to_date)];
-                $absent += $a->lessThanOrEqualTo($b) ? (int) $a->diffInDays($b) + 1 : 0;
-            }
-            $absent = min($absent, $days);
-            $late = (int) $records->sum('late_minutes');
-            $extra = (string) $records->sum('overtime_hours');
-
-            $salary = BigDecimal::of($e->basic)->plus($e->housing)->plus($e->transport)->plus($e->other);
-            $insured = BigDecimal::of($e->basic)->plus($e->housing)->multipliedBy($days);
-            $div = fn ($v, $by) => BigDecimal::of($v)->dividedBy($by, 2, RoundingMode::HalfUp);
-            $line = $old[$e->id] ?? new PayrollLine(['payroll_id' => $payroll->id, 'employee_id' => $e->id, 'bonus' => 0, 'deduction' => 0]);
-            $line->fill(['days' => $days, 'absent_days' => $absent, 'late_minutes' => $late, 'overtime_hours' => $extra]);
-            foreach (['basic', 'housing', 'transport', 'other'] as $part) {
-                $line->$part = (string) $div(BigDecimal::of($e->$part)->multipliedBy($days), 30);
-            }
-            $line->overtime = (string) $div(BigDecimal::of($salary)->multipliedBy(2)->plus($e->basic)->multipliedBy($extra), 480);
-            // غياب كل الأيام يخصم الراتب كاملًا بلا كسور
-            $line->absence = $absent >= $days ? (string) Amounts::sum(array_map(BigDecimal::of(...), $line->only('basic', 'housing', 'transport', 'other'))) : (string) $div($salary->multipliedBy($absent), 30);
-            $line->lateness = (string) $div($salary->multipliedBy($late), 14400);
-            $line->insurance = (string) $div($insured->multipliedBy($e->insurance_employee), 3000);
-            $line->insurance_employer = (string) $div($insured->multipliedBy($e->insurance_employer), 3000);
+            $line = $this->line($e, $payroll->month, $attendance->get($e->id, collect()), $leaves->get($e->id, collect()), $old[$e->id] ?? new PayrollLine(['payroll_id' => $payroll->id, 'employee_id' => $e->id, 'bonus' => 0, 'deduction' => 0]));
             $line->advance = 0;
             // القسط الشهري لا يجعل الصافي سالبًا
             $due = $this->installment($payroll->branch_id, $e->id);
@@ -116,6 +89,56 @@ class PayrollService
             $this->settle($line, false);
         }
         $this->total($payroll);
+    }
+
+    /** استحقاق موظف واحد عن شهر، دون حفظ. */
+    private function line(Employee $e, CarbonImmutable $start, $records, $off, PayrollLine $line): PayrollLine
+    {
+        $end = $start->endOfMonth()->startOfDay();
+        [$from, $to] = [max($start, $e->hired_on), min($end, $e->left_on ?? $end)];
+        // الشهر الكامل 30 يومًا، والناقص بعدد أيامه الفعلية
+        $days = $from->equalTo($start) && $to->equalTo($end) ? 30 : min(30, (int) $from->diffInDays($to) + 1);
+        $records = $records->filter(fn ($a) => $a->date->betweenIncluded($from, $to));
+        $absent = $records->filter(fn ($a) => $a->absent && ! $a->excused && ! $off->contains(fn ($l) => $a->date->betweenIncluded($l->from_date, $l->to_date)))->count();
+        foreach ($off->where('type', 'unpaid') as $l) {
+            [$a, $b] = [max($from, $l->from_date), min($to, $l->to_date)];
+            $absent += $a->lessThanOrEqualTo($b) ? (int) $a->diffInDays($b) + 1 : 0;
+        }
+        $absent = min($absent, $days);
+        $late = (int) $records->sum('late_minutes');
+        $extra = (string) $records->sum('overtime_hours');
+
+        $salary = BigDecimal::of($e->basic)->plus($e->housing)->plus($e->transport)->plus($e->other);
+        $insured = BigDecimal::of($e->basic)->plus($e->housing)->multipliedBy($days);
+        $div = fn ($v, $by) => BigDecimal::of($v)->dividedBy($by, 2, RoundingMode::HalfUp);
+        $line->fill(['days' => $days, 'absent_days' => $absent, 'late_minutes' => $late, 'overtime_hours' => $extra]);
+        foreach (['basic', 'housing', 'transport', 'other'] as $part) {
+            $line->$part = (string) $div(BigDecimal::of($e->$part)->multipliedBy($days), 30);
+        }
+        $line->overtime = (string) $div(BigDecimal::of($salary)->multipliedBy(2)->plus($e->basic)->multipliedBy($extra), 480);
+        // غياب كل الأيام يخصم الراتب كاملًا بلا كسور
+        $line->absence = $absent >= $days ? (string) Amounts::sum(array_map(BigDecimal::of(...), $line->only('basic', 'housing', 'transport', 'other'))) : (string) $div($salary->multipliedBy($absent), 30);
+        $line->lateness = (string) $div($salary->multipliedBy($late), 14400);
+        $line->insurance = (string) $div($insured->multipliedBy($e->insurance_employee), 3000);
+        $line->insurance_employer = (string) $div($insured->multipliedBy($e->insurance_employer), 3000);
+
+        return $line;
+    }
+
+    /** ما يستحقه الموظف عن شهر جارٍ حتى الآن، ليراه في حسابه. لا يُحفظ شيء. */
+    public function estimate(Employee $e, CarbonImmutable $month): ?PayrollLine
+    {
+        $end = $month->endOfMonth()->startOfDay();
+        if ($e->salary() <= 0 || $e->hired_on > $end || ($e->left_on && $e->left_on < $month)) {
+            return null;
+        }
+        $range = [$month->format('Y-m-d'), $end->format('Y-m-d')];
+        $line = $this->line($e, $month, AttendanceRecord::withoutGlobalScopes()->where('employee_id', $e->id)->whereBetween('date', $range)->get(),
+            Leave::withoutGlobalScopes()->where('employee_id', $e->id)->where('status', 'approved')->where('from_date', '<=', $range[1])->where('to_date', '>=', $range[0])->get(), new PayrollLine(['employee_id' => $e->id, 'bonus' => 0, 'deduction' => 0, 'advance' => 0]));
+        $line->advance = (string) BigDecimal::max(0, BigDecimal::min($this->current->asSystem(fn () => $this->installment($e->branch_id, $e->id)), BigDecimal::of((string) $line->gross())->minus((string) $line->deductions())));
+        $line->net = round($line->gross() - $line->deductions(), 2);
+
+        return $line;
     }
 
     private function settle(PayrollLine $line, bool $strict = true): void

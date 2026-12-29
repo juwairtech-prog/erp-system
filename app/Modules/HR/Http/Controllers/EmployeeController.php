@@ -5,6 +5,7 @@ namespace App\Modules\HR\Http\Controllers;
 use App\Modules\Core\Models\Branch;
 use App\Modules\HR\Models\Employee;
 use App\Modules\HR\Models\PayrollLine;
+use App\Modules\HR\Models\Shift;
 use App\Modules\Purchasing\Http\PurchaseForm;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -24,7 +25,7 @@ class EmployeeController
     public function show(Request $request, Employee $employee)
     {
         return view('hr.employee', [
-            'employee' => $employee->load('branch'), 'leaves' => $employee->leaves()->latest('from_date')->limit(20)->get(),
+            'employee' => $employee->load('branch', 'user', 'shift'), 'leaves' => $employee->leaves()->latest('from_date')->limit(20)->get(),
             'advances' => $employee->advances()->latest('id')->limit(20)->get(),
             'slips' => $request->user()->can('hr.payroll') ? PayrollLine::with('payroll')->where('employee_id', $employee->id)->whereHas('payroll', fn ($q) => $q->where('status', '!=', 'draft'))->latest('id')->limit(12)->get() : null,
         ]);
@@ -34,7 +35,7 @@ class EmployeeController
     {
         $branch = PurchaseForm::branch();
 
-        return $this->form(new Employee(['branch_id' => $branch->id, 'number' => (string) ((int) Employee::withoutGlobalScopes()->selectRaw('MAX(CAST(number AS UNSIGNED)) as n')->value('n') + 1), 'hired_on' => now()->format('Y-m-d'), 'annual_leave' => 21, 'opening_leave' => 0]));
+        return $this->form(new Employee(['branch_id' => $branch->id, 'number' => Employee::nextNumber(), 'hired_on' => now()->format('Y-m-d'), 'annual_leave' => 21, 'opening_leave' => 0]));
     }
 
     public function store(Request $request)
@@ -54,7 +55,7 @@ class EmployeeController
 
     private function form(Employee $employee)
     {
-        return view('hr.employee-form', ['employee' => $employee, 'branches' => auth()->user()->accessibleBranches()->get()]);
+        return view('hr.employee-form', ['employee' => $employee, 'branches' => auth()->user()->accessibleBranches()->get(), 'shifts' => Shift::orderBy('id')->pluck('name', 'id')]);
     }
 
     private function save(Request $request, Employee $employee)
@@ -64,6 +65,7 @@ class EmployeeController
         $data = $request->validate([
             'branch_id' => ['required', Rule::in($request->user()->accessibleBranches()->pluck('id'))], 'number' => ['required', 'string', 'max:20', Rule::unique('employees')->ignore($employee)],
             'name' => ['required', 'string', 'max:100'], 'job_title' => ['nullable', 'string', 'max:80'], 'department' => ['nullable', 'string', 'max:80'], 'phone' => ['nullable', 'string', 'max:30'],
+            'email' => ['nullable', 'email:rfc', 'max:150'], 'bank_name' => ['nullable', 'string', 'max:80'], 'bank_account' => ['nullable', 'string', 'regex:/^[A-Za-z0-9 -]{5,40}$/'], 'shift_id' => ['nullable', 'exists:shifts,id'], 'device_code' => ['nullable', 'string', 'regex:/^[\w-]{1,24}$/', Rule::unique('employees')->where('branch_id', $request->integer('branch_id'))->whereNull('left_on')->ignore($employee)],
             'nationality' => ['nullable', 'string', 'max:60'], 'id_number' => ['nullable', 'string', 'max:40'], 'hired_on' => ['required', 'date_format:Y-m-d'], 'left_on' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:hired_on'],
             'annual_leave' => ['required', 'numeric', 'decimal:0,1', 'between:0,365'], 'opening_leave' => ['nullable', 'numeric', 'decimal:0,1', 'between:-365,999'], 'notes' => ['nullable', 'string', 'max:255'],
         ] + ($request->user()->can('hr.payroll') ? ['basic' => $money, 'housing' => $money, 'transport' => $money, 'other' => $money, 'insurance_employee' => $percent, 'insurance_employer' => $percent] : []));

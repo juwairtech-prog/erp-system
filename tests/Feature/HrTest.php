@@ -185,7 +185,7 @@ class HrTest extends TestCase
         $p = $this->prepare();
         $this->prepare('2026-10');
         $this->post("payrolls/{$p->id}/post", ['date' => '2026-11-30']);
-        $pages = ['employees', 'employees/create', "employees/{$e->id}", "employees/{$e->id}/edit", 'attendance', 'leaves', 'advances', 'advances/'.SalaryAdvance::sole()->id, 'payrolls', "payrolls/{$p->id}", 'payrolls/'.Payroll::max('id'), 'payslips/'.$p->lines()->value('id'), 'roles/create', 'audit', 'subscriptions'];
+        $pages = ['employees', 'employees/create', "employees/{$e->id}", "employees/{$e->id}/edit", 'attendance', 'leaves', 'advances', 'advances/'.SalaryAdvance::sole()->id, 'payrolls', "payrolls/{$p->id}", 'payrolls/'.Payroll::max('id'), 'payslips/'.$p->lines()->value('id'), 'roles/create', 'audit', 'attendance/setup', 'attendance/summary'];
         foreach (['ar', 'en'] as $locale) {
             $this->post('locale', ['locale' => $locale]);
             $this->actingAs($this->admin->fresh());

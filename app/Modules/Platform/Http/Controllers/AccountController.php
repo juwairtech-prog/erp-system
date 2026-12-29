@@ -3,39 +3,39 @@
 namespace App\Modules\Platform\Http\Controllers;
 
 use App\Modules\Platform\Models\PlatformAdmin;
-use App\Modules\Platform\Services\Tenancy;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
+use Illuminate\Validation\ValidationException;
 
-/** حساب لوحة الاشتراكات. يُنشئه مدير النظام في الشركة الأساسية وحده. */
+/** حسابات بوابة المزود. منفصلة عن أي شركة، ولا يصل إليها مدير نظام أي شركة. */
 class AccountController
 {
-    public function start(Request $request, Tenancy $tenancy)
+    /** إنشاء أول حساب، أو استعادته، بمفتاح يعرفه صاحب الخادم وحده. */
+    public function setup()
     {
-        $this->owner($request, $tenancy);
-
-        return view('platform.start', ['admin' => PlatformAdmin::orderBy('id')->first()]);
+        return view('platform.setup', ['exists' => PlatformAdmin::exists()]);
     }
 
-    public function save(Request $request, Tenancy $tenancy)
+    public function saveSetup(Request $request)
     {
-        $this->owner($request, $tenancy);
-        $data = $request->validate([
-            'current_password' => ['required', 'current_password'], 'username' => ['required', 'string', 'alpha_dash:ascii', 'max:50'],
-            'password' => ['required', 'confirmed', Password::min(10)->letters()->numbers()],
-        ]);
-        $admin = PlatformAdmin::orderBy('id')->first() ?? new PlatformAdmin(['name' => $request->user()->name]);
+        $data = $request->validate(['setup_key' => ['required', 'string', 'max:200'], 'username' => ['required', 'string', 'alpha_dash:ascii', 'max:50'], 'password' => $this->password()]);
+        $key = (string) config('erp.setup_key');
+        if ($key === '' || ! hash_equals($key, trim($data['setup_key']))) {
+            throw ValidationException::withMessages(['setup_key' => __('مفتاح الإعداد غير صحيح.')]);
+        }
+        $admin = PlatformAdmin::orderBy('id')->first() ?? new PlatformAdmin(['name' => 'المزود']);
         $admin->fill(['username' => $data['username'], 'password' => $data['password']])->setRememberToken(null);
         $admin->save();
 
-        return redirect()->route('platform.login')->with('ok', __('حُفظ حساب لوحة الاشتراكات. ادخل به الآن.'));
+        return redirect()->route('platform.login')->with('ok', __('حُفظ حساب بوابة المزود. ادخل به الآن.'));
     }
 
     public function show()
     {
-        return view('platform.login');
+        return PlatformAdmin::exists() ? view('platform.login') : redirect()->route('platform.setup');
     }
 
     public function login(Request $request)
@@ -57,16 +57,38 @@ class AccountController
         return redirect()->route('platform.login');
     }
 
+    public function edit(Request $request)
+    {
+        return view('platform.account', ['admin' => $request->user('platform'), 'settings' => DB::connection('platform')->table('platform_settings')->pluck('value', 'key')]);
+    }
+
+    public function update(Request $request)
+    {
+        $admin = $request->user('platform');
+        $data = $request->validate([
+            'current_password' => ['required', 'current_password:platform'], 'username' => ['required', 'string', 'alpha_dash:ascii', 'max:50', Rule::unique('platform.platform_admins', 'username')->ignore($admin->id)],
+            'password' => ['nullable', 'confirmed', Password::min(10)->letters()->numbers()],
+        ]);
+        $admin->username = $data['username'];
+        if (filled($data['password'] ?? null)) {
+            $admin->fill(['password' => $data['password']])->setRememberToken(null);
+        }
+        $admin->save();
+
+        return back()->with('ok', __('حُفظت بيانات الدخول.'));
+    }
+
     public function support(Request $request)
     {
-        $value = $request->validate(['support' => ['nullable', 'string', 'max:255']])['support'] ?? null;
-        DB::connection('platform')->table('platform_settings')->updateOrInsert(['key' => 'support'], ['value' => $value]);
+        foreach ($request->validate(['provider_name' => ['nullable', 'string', 'max:100'], 'support' => ['nullable', 'string', 'max:255']]) as $key => $value) {
+            DB::connection('platform')->table('platform_settings')->updateOrInsert(['key' => $key], ['value' => $value]);
+        }
 
         return back()->with('ok', __('حُفظت بيانات التواصل.'));
     }
 
-    private function owner(Request $request, Tenancy $tenancy): void
+    private function password(): array
     {
-        abort_unless($tenancy->company()?->isOwner() && $request->user()->role->is_system, 404);
+        return ['required', 'confirmed', Password::min(10)->letters()->numbers()];
     }
 }

@@ -2,6 +2,7 @@
 
 namespace App\Modules\HR\Http\Controllers;
 
+use App\Modules\Core\Models\User;
 use App\Modules\Core\Services\AuditLogger;
 use App\Modules\HR\Models\Employee;
 use App\Modules\HR\Models\Leave;
@@ -30,22 +31,29 @@ class LeaveController
             'from_date' => ['required', 'date_format:Y-m-d'], 'to_date' => ['required', 'date_format:Y-m-d', 'after_or_equal:from_date'], 'notes' => ['nullable', 'string', 'max:255'],
         ]);
         $employee = Employee::findOrFail($data['employee_id']);
+        $leave = self::record($employee, $data, $request->user());
+
+        return redirect()->route('leaves.index')->with('ok', __('سُجل طلب إجازة :v1، ومدتها :v2 يوم.', ['v1' => $employee->name, 'v2' => $leave->days]));
+    }
+
+    /** @param array{type: string, from_date: string, to_date: string, notes?: ?string} $data */
+    public static function record(Employee $employee, array $data, User $user, ?User $approver = null): Leave
+    {
         $days = (int) CarbonImmutable::parse($data['from_date'])->diffInDays(CarbonImmutable::parse($data['to_date'])) + 1;
         if ($days > 366) {
             throw ValidationException::withMessages(['to_date' => __('مدة الإجازة أكبر من سنة.')]);
         }
-        $leave = DB::transaction(function () use ($request, $employee, $data, $days) {
-            Employee::query()->lockForUpdate()->find($employee->id);
-            if ($employee->leaves()->where('status', '!=', 'rejected')->where('from_date', '<=', $data['to_date'])->where('to_date', '>=', $data['from_date'])->exists()) {
+
+        return DB::transaction(function () use ($user, $approver, $employee, $data, $days) {
+            Employee::withoutGlobalScopes()->lockForUpdate()->find($employee->id);
+            if ($employee->leaves()->withoutGlobalScopes()->where('status', '!=', 'rejected')->where('from_date', '<=', $data['to_date'])->where('to_date', '>=', $data['from_date'])->exists()) {
                 throw ValidationException::withMessages(['from_date' => __('للموظف إجازة أخرى في هذه المدة.')]);
             }
-            $leave = Leave::create($data + ['branch_id' => $employee->branch_id, 'days' => $days, 'status' => 'pending', 'user_id' => $request->user()->id])->setRelation('employee', $employee);
+            $leave = Leave::create(['employee_id' => $employee->id, 'branch_id' => $employee->branch_id] + $data + [ 'days' => $days, 'status' => $approver ? 'approved' : 'pending', 'decided_by' => $approver?->id, 'user_id' => $user->id])->setRelation('employee', $employee);
             AuditLogger::log('created', $leave, [], $employee->branch_id);
 
             return $leave;
         });
-
-        return redirect()->route('leaves.index')->with('ok', __('سُجل طلب إجازة :v1، ومدتها :v2 يوم.', ['v1' => $employee->name, 'v2' => $leave->days]));
     }
 
     public function decide(Request $request, Leave $leave)

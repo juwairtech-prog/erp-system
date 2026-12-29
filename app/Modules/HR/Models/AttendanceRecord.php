@@ -13,6 +13,6 @@ class AttendanceRecord extends Model
 
     protected function casts(): array
     {
-        return ['date' => 'date:Y-m-d', 'absent' => 'boolean'];
+        return ['date' => 'date:Y-m-d', 'absent' => 'boolean', 'excused' => 'boolean', 'overtime_hours' => 'decimal:2'];
     }
 }

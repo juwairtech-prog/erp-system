@@ -1,13 +1,17 @@
+@php($tenant = app(App\Modules\Platform\Services\Tenancy::class)->company())
 <!DOCTYPE html>
 <html lang="{{ app()->getLocale() }}" dir="{{ app()->getLocale() === 'ar' ? 'rtl' : 'ltr' }}">
 <head>
 @include('partials.head')
+<script src="/js/app.js?v={{ filemtime(public_path('js/app.js')) }}" defer></script>
 </head>
-<body class="min-h-screen md:grid md:grid-cols-[14rem_minmax(0,1fr)] xl:grid-cols-[16rem_minmax(0,1fr)] print:block! print:bg-white">
+<body class="min-h-screen md:grid md:grid-cols-[14rem_minmax(0,1fr)] xl:grid-cols-[16rem_minmax(0,1fr)] print:block! print:bg-white" @can('backup.manage') data-backup="{{ $tenant?->id }}-{{ auth()->id() }}" @endcan>
 @inject('current', 'App\Modules\Core\Support\CurrentBranch')
 @php($company = App\Modules\Core\Models\Setting::get('company_name', __('نظام ERP')))
+@php($logo = App\Modules\Core\Models\Setting::get('logo_file'))
+@php($unread = App\Modules\Office\Services\Messenger::unread(auth()->user()))
 <aside class="hidden md:flex flex-col sticky top-0 h-screen bg-ink text-white print:hidden!">
-    <p class="px-6 py-4 text-lg font-bold leading-snug border-b border-ink-soft">{{ $company }}</p>
+    <a href="{{ route('home') }}" class="px-5 py-4 flex items-center gap-3 text-lg font-bold leading-snug border-b border-ink-soft">@if ($logo)<img src="{{ route('brand', 'logo') }}?v={{ $logo }}" alt="" class="size-11 shrink-0 rounded-md bg-white object-contain p-1">@endif<span>{{ $company }}</span></a>
     <nav id="sidebar" class="grow overflow-y-auto p-3 space-y-0.5" aria-label="{{ __('القائمة الرئيسية') }}">@include('partials.nav')</nav>
 </aside>
 <div class="min-w-0">
@@ -32,17 +36,20 @@
         </form>
         <div class="ms-auto flex items-center gap-4">
             @include('partials.locale')
+            <a class="relative inline-flex items-center min-h-11 text-ink" href="{{ route('messages.index') }}" aria-label="{{ __('الرسائل') }} {{ $unread ?: '' }}"><svg class="size-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M4 7l8 6 8-6"/></svg>@if ($unread)<span class="badge absolute top-0 -end-2">{{ $unread }}</span>@endif</a>
             <a class="link" href="{{ route('password.edit') }}">{{ auth()->user()->name }}</a>
             <form method="post" action="{{ route('logout') }}">@csrf<button class="cursor-pointer text-muted hover:text-ink min-h-11">{{ __('خروج') }}</button></form>
         </div>
     </header>
     <main class="p-4 lg:p-8 max-w-6xl">
-        <p class="hidden print:block mb-2 font-semibold">{{ $company }}</p>
+        <div class="hidden print:flex items-center gap-4 mb-4 pb-3 border-b border-line">@if ($logo)<img src="{{ route('brand', 'logo') }}?v={{ $logo }}" alt="" class="h-14 max-w-40 object-contain">@endif<p class="text-lg font-bold">{{ $company }}</p></div>
         <div class="mb-6 flex flex-wrap items-center justify-between gap-3">
             <h1>@yield('title')</h1>
             @yield('actions')
         </div>
-        @php($subscription = app(App\Modules\Platform\Services\Tenancy::class)->company())
+        <div id="install" hidden class="mb-5 rounded-md border border-line bg-white px-4 py-3 flex flex-wrap items-center gap-3 print:hidden"><p class="grow">{{ __('ثبّت النظام كتطبيق على جهازك ليفتح مباشرة.') }} <span data-ios hidden>{{ __('اضغط زر المشاركة ثم «إضافة إلى الشاشة الرئيسية».') }}</span></p><button type="button" class="btn" data-yes>{{ __('تثبيت') }}</button><button type="button" class="btn-quiet" data-no>{{ __('لاحقًا') }}</button></div>
+        <div id="backup-due" hidden class="mb-5 rounded-md border border-amber-300 bg-amber-50 text-amber-900 px-4 py-3 flex flex-wrap items-center gap-3 print:hidden"><span class="grow">{{ __('نسخة اليوم لم تُحفظ بعد. المتصفح يحتاج إلى إذنك لفتح المجلد.') }}</span><button type="button" class="btn-quiet">{{ __('حفظ النسخة') }}</button></div>
+        @php($subscription = $tenant)
         @if (auth()->user()->role->is_system && $subscription?->daysLeft() !== null && $subscription->daysLeft() <= 14)
         <p class="mb-5 rounded-md border border-amber-300 bg-amber-50 px-4 py-3 text-amber-900 print:hidden">{{ $subscription->state() === 'grace' ? __('انتهى اشتراككم. سيتوقف النظام بعد :v1 يوم إن لم يُجدد.', ['v1' => $subscription->graceLeft() + 1]) : __('ينتهي اشتراككم في :v1. جددوه ليستمر العمل دون توقف.', ['v1' => $subscription->ends_on->format('Y-m-d')]) }} {{ DB::connection('platform')->table('platform_settings')->where('key', 'support')->value('value') }}</p>
         @endif

@@ -8,7 +8,10 @@ if [ -z "$SETUP_KEY" ]; then
     export SETUP_KEY="$(derive erp-setup-key | tr -dc 'a-zA-Z0-9' | cut -c1-10)"
     echo "Setup key (first run only): $SETUP_KEY"
 fi
+[ -z "$ERP_FILES_PATH" ] || mkdir -p "$ERP_FILES_PATH"
 php artisan erp:migrate
 php artisan config:cache
 php artisan view:cache
+# النسخ الليلي وما يُجدول بعده
+php artisan schedule:work >/dev/null 2>&1 &
 exec frankenphp php-server --listen ":${PORT:-8080}" --root public/

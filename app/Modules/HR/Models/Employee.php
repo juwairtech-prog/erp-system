@@ -3,6 +3,7 @@
 namespace App\Modules\HR\Models;
 
 use App\Modules\Core\Models\Branch;
+use App\Modules\Core\Models\User;
 use App\Modules\Core\Support\Auditable;
 use App\Modules\Core\Support\BranchScoped;
 use Carbon\CarbonImmutable;
@@ -36,6 +37,16 @@ class Employee extends Model
         $q->where(fn ($w) => $w->whereNull('left_on')->orWhere('left_on', '>=', now()->format('Y-m-d')));
     }
 
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
+    }
+
+    public function shift(): BelongsTo
+    {
+        return $this->belongsTo(Shift::class);
+    }
+
     public function branch(): BelongsTo
     {
         return $this->belongsTo(Branch::class);
@@ -51,6 +62,12 @@ class Employee extends Model
         return $this->hasMany(SalaryAdvance::class);
     }
 
+    /** الرقم الوظيفي التالي في الشركة كلها. */
+    public static function nextNumber(): string
+    {
+        return (string) ((int) self::withoutGlobalScopes()->selectRaw('MAX(CAST(number AS UNSIGNED)) as n')->value('n') + 1);
+    }
+
     public function salary(): float
     {
         return round($this->basic + $this->housing + $this->transport + $this->other, 2);
@@ -62,6 +79,6 @@ class Employee extends Model
         $until = min($this->left_on ?? CarbonImmutable::today(), CarbonImmutable::today());
         $earned = max(0, $this->hired_on->diffInDays($until)) / 365 * $this->annual_leave;
 
-        return round($earned + $this->opening_leave - $this->leaves()->where('type', 'annual')->where('status', 'approved')->sum('days'), 1);
+        return round($earned + $this->opening_leave - $this->leaves()->withoutGlobalScopes()->where('type', 'annual')->where('status', 'approved')->sum('days'), 1);
     }
 }
