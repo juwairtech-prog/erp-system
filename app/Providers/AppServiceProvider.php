@@ -19,6 +19,8 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->scoped(CurrentBranch::class);
+        // يقلل تعارض الأقفال عند حفظ مستخدمين كثيرين في اللحظة نفسها.
+        config(['database.connections.mysql.isolation_level' => 'READ COMMITTED']);
     }
 
     public function boot(): void

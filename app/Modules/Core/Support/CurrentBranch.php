@@ -5,10 +5,12 @@ namespace App\Modules\Core\Support;
 use App\Modules\Core\Models\Branch;
 use App\Modules\Core\Models\User;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Auth;
 
 /** الفرع الذي يعمل عليه المستخدم في الطلب الحالي. null تعني «كل الفروع» لمن يملك ذلك. */
 class CurrentBranch
 {
+    private bool $resolved = false;
     private bool $restricted = false;
     private ?Branch $branch = null;
     private Collection $available;
@@ -20,6 +22,7 @@ class CurrentBranch
 
     public function resolve(User $user, ?int $chosenId): void
     {
+        $this->resolved = true;
         $this->restricted = ! $user->all_branches;
         $this->available = $user->accessibleBranches()->get();
         $this->branch = $this->available->firstWhere('id', $chosenId)
@@ -44,6 +47,11 @@ class CurrentBranch
     /** @return list<int>|null الفروع المسموح قراءة بياناتها الآن، أو null بلا قيد. */
     public function visibleIds(): ?array
     {
+        // قبل تحديد الفرع لا يقرأ مستخدم مسجل أي بيانات فروع.
+        if (! $this->resolved) {
+            return Auth::hasUser() ? [] : null;
+        }
+
         if ($this->branch) {
             return [$this->branch->id];
         }

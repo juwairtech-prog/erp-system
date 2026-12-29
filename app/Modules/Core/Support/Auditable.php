@@ -21,6 +21,11 @@ trait Auditable
         static::deleted(fn ($m) => AuditLogger::log('deleted', $m, ['old' => self::auditable($m->getRawOriginal())], null));
     }
 
+    public function auditLabel(): ?string
+    {
+        return $this->getAttributes()['name'] ?? null;
+    }
+
     public function auditBranchId(): ?int
     {
         return app(CurrentBranch::class)->id();

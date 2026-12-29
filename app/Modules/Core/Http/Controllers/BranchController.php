@@ -6,6 +6,7 @@ use App\Modules\Core\Models\Branch;
 use App\Modules\Core\Models\Country;
 use App\Modules\Core\Models\Currency;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
 class BranchController
@@ -46,6 +47,12 @@ class BranchController
 
         if (! $data['is_active'] && ! Branch::whereKeyNot($branch->id)->where('is_active', true)->exists()) {
             return back()->withErrors(['is_active' => 'لا يمكن إيقاف آخر فرع نشط.'])->withInput();
+        }
+
+        // تغيير العملة أو الرقم بعد تسجيل القيود يفسد الأرصدة وترقيم المستندات.
+        $changed = (int) $data['number'] !== $branch->number || $data['currency_code'] !== $branch->currency_code;
+        if ($changed && DB::table('journal_entries')->where('branch_id', $branch->id)->exists()) {
+            return back()->withErrors(['currency_code' => 'على هذا الفرع قيود، فلا يمكن تغيير رقمه أو عملته.'])->withInput();
         }
 
         $branch->update($data);

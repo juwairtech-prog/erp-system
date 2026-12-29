@@ -22,7 +22,7 @@
         <x-input name="password" label="كلمة المرور" type="password" required dir="ltr" autocomplete="new-password" hint="8 أحرف على الأقل، وفيها حروف وأرقام." />
         <x-input name="password_confirmation" label="تأكيد كلمة المرور" type="password" required dir="ltr" autocomplete="new-password" />
         @if ($needsKey)
-            <x-input name="setup_key" label="مفتاح الإعداد" type="password" required dir="ltr" hint="القيمة المكتوبة في SETUP_KEY داخل ملف .env" />
+            <x-input name="setup_key" label="مفتاح الإعداد" type="password" required dir="ltr" hint="الرمز الذي استلمته مع رابط النظام." />
         @endif
     </section>
     <button class="btn">إنشاء النظام</button>

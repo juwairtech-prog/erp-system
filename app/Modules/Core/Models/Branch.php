@@ -10,11 +10,11 @@ class Branch extends Model
 {
     use Auditable;
 
-    protected $fillable = ['number', 'name', 'country_code', 'currency_code', 'tax_rate', 'tax_number', 'phone', 'address', 'is_active'];
+    protected $fillable = ['number', 'name', 'country_code', 'currency_code', 'tax_rate', 'tax_number', 'phone', 'address', 'is_active', 'closed_through'];
 
     protected function casts(): array
     {
-        return ['number' => 'integer', 'tax_rate' => 'decimal:2', 'is_active' => 'boolean'];
+        return ['number' => 'integer', 'tax_rate' => 'decimal:2', 'is_active' => 'boolean', 'closed_through' => 'date:Y-m-d'];
     }
 
     public function country(): BelongsTo

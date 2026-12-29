@@ -16,7 +16,7 @@ class AuditLogger
             'action' => $action,
             'subject_type' => $subject ? class_basename($subject) : null,
             'subject_id' => is_int($subject?->getKey()) ? $subject->getKey() : null,
-            'subject_label' => $subject?->getAttribute('name'),
+            'subject_label' => $subject?->auditLabel(),
             'changes' => $changes ?: null,
             'ip' => request()->ip(),
         ]);

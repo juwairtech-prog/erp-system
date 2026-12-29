@@ -18,13 +18,23 @@ return [
             'users.manage' => 'إضافة المستخدمين وتعديلهم',
             'roles.manage' => 'إدارة الأدوار والصلاحيات',
         ],
+        'المحاسبة' => [
+            'accounts.view' => 'عرض دليل الحسابات',
+            'accounts.manage' => 'إضافة الحسابات وتعديلها',
+            'journal.view' => 'عرض القيود',
+            'journal.create' => 'إضافة مسودات القيود وتعديلها',
+            'journal.post' => 'ترحيل القيود وعكسها',
+            'rates.manage' => 'إدخال أسعار الصرف',
+            'periods.manage' => 'إقفال الفترات وفتحها',
+            'reports.view' => 'عرض ميزان المراجعة وكشف الحساب',
+        ],
         'النظام' => [
             'settings.manage' => 'تعديل إعدادات الشركة',
             'audit.view' => 'عرض سجل العمليات',
         ],
     ],
 
-    'company_wide' => ['branches.manage', 'roles.manage', 'settings.manage'],
+    'company_wide' => ['branches.manage', 'roles.manage', 'settings.manage', 'accounts.manage'],
 
     'business_types' => [
         'auto_parts' => 'قطع غيار سيارات',
