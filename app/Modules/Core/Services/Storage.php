@@ -69,11 +69,16 @@ class Storage
     /** المرفق يُنزّل دائمًا ولا يُفتح داخل النظام، عدا الصور. */
     public function response(StoredFile $file, bool $inline = false): Response
     {
-        $inline = $inline && $file->isImage();
+        return $this->send($this->content($file), $file->name, $file->mime, $inline);
+    }
 
-        return response($this->content($file), 200, [
-            'Content-Type' => $inline ? $file->mime : 'application/octet-stream', 'X-Content-Type-Options' => 'nosniff', 'Cache-Control' => 'private, max-age=86400',
-            'Content-Security-Policy' => "default-src 'none'; sandbox", 'Content-Disposition' => ($inline ? 'inline' : 'attachment')."; filename=\"file\"; filename*=UTF-8''".rawurlencode($file->name),
+    public function send(string $content, string $name, string $mime, bool $inline = false): Response
+    {
+        $inline = $inline && in_array($mime, StoredFile::IMAGES, true);
+
+        return response($content, 200, [
+            'Content-Type' => $inline ? $mime : 'application/octet-stream', 'X-Content-Type-Options' => 'nosniff', 'Cache-Control' => 'private, max-age=86400',
+            'Content-Security-Policy' => "default-src 'none'; sandbox", 'Content-Disposition' => ($inline ? 'inline' : 'attachment')."; filename=\"file\"; filename*=UTF-8''".rawurlencode($name),
         ]);
     }
 

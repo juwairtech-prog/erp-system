@@ -56,3 +56,38 @@ window.DeviceBackup = (() => {
     }).catch(() => {});
     return api;
 })();
+
+// عدد ما لم يُقرأ من المحادثات والرسائل، دون إعادة تحميل الصفحة.
+(() => {
+    const badges = document.querySelectorAll('[data-unread]');
+    if (!badges.length) return;
+    const title = document.title;
+    const paint = (all) => {
+        badges.forEach((b) => { const n = all[b.dataset.unread] || 0; b.textContent = n > 99 ? '99+' : n; b.hidden = !n; });
+        document.title = all.chat ? `(${all.chat}) ${title}` : title;
+    };
+    const ask = async () => { if (document.hidden) return; try { const r = await fetch('/chat/unread', { credentials: 'same-origin', headers: { Accept: 'application/json' } }); if (r.ok) paint(await r.json()); } catch {} };
+    setInterval(ask, 45000); document.addEventListener('visibilitychange', ask);
+})();
+
+// «ساعدني»: شرح الشاشة المفتوحة، وسؤال قصير للمساعد دون مغادرتها.
+(() => {
+    const box = document.getElementById('help'), open = document.getElementById('help-open');
+    if (!box) return;
+    open.addEventListener('click', () => box.showModal());
+    box.addEventListener('click', (e) => { if (e.target === box || e.target.closest('[data-close]')) box.close(); });
+    const form = box.querySelector('form'), out = box.querySelector('[data-answer]');
+    // لا يبقى السؤال على الشاشة بعد إغلاق النافذة
+    box.addEventListener('close', () => { form.reset(); out.replaceChildren(); out.hidden = true; });
+    form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const go = form.querySelector('button'); go.disabled = true; out.hidden = false; out.textContent = box.dataset.wait;
+        try {
+            const r = await fetch(form.action, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content }, body: JSON.stringify({ q: form.q.value }) });
+            if (!r.ok) throw new Error();
+            const d = await r.json(); out.textContent = d.answer;
+            if (d.links?.length) { const p = document.createElement('p'); p.className = 'mt-3 flex flex-wrap gap-2'; d.links.forEach(([t, u]) => { const a = document.createElement('a'); a.className = 'btn-quiet'; a.href = u; a.textContent = t; p.append(a); }); out.append(p); }
+        } catch { out.textContent = box.dataset.failed; }
+        go.disabled = false;
+    });
+})();

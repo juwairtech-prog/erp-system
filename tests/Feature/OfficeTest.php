@@ -15,14 +15,17 @@ use App\Modules\HR\Models\AttendanceRecord;
 use App\Modules\HR\Models\Employee;
 use App\Modules\HR\Models\Leave;
 use App\Modules\HR\Models\PayrollLine;
+use App\Modules\Office\Models\ChatRoom;
 use App\Modules\Office\Models\EmployeeRequest;
 use App\Modules\Office\Models\Letter;
 use App\Modules\Office\Models\LetterTemplate;
 use App\Modules\Office\Models\Message;
+use App\Modules\Office\Support\ScreenHelp;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Route;
 use Tests\TestCase;
 
 class OfficeTest extends TestCase
@@ -391,7 +394,7 @@ class OfficeTest extends TestCase
         config(['erp.files_path' => '/tmp']);
         DB::table('assistant_skills')->insert(['name' => 'Skill', 'keywords' => 'a', 'content' => 'b']);
         $pages = [
-            [$u, ['me', 'me/card', 'requests', "requests/{$r->id}", "messages/{$m->id}", 'messages', 'messages?box=out', 'messages/create', 'assistant', ...array_map(fn ($t) => "requests/create/$t", array_keys(EmployeeRequest::TYPES))]],
+            [$u, ['me', 'me/card', 'requests', "requests/{$r->id}", "messages/{$m->id}", 'messages', 'messages?box=out', 'messages/create', 'chat', 'assistant', ...array_map(fn ($t) => "requests/create/$t", array_keys(EmployeeRequest::TYPES))]],
             [$hr, ['review', "requests/{$r->id}", 'emails', 'attendance', 'attendance/setup', 'attendance/summary']],
             [$this->admin, ['employees', 'employees/cards?ids[]='.$u->employee->id, 'settings', 'integrations', 'backup', 'templates', 'templates/'.LetterTemplate::value('id').'/edit', 'skills/'.DB::table('assistant_skills')->value('id').'/edit', 'letters', 'letters/create', 'letters/'.Letter::value('id').'/edit', 'users/create', 'users/'.$u->id.'/edit', 'employees/'.$u->employee->id, 'employees/'.$u->employee->id.'/edit', 'me', 'emails']],
         ];
@@ -478,5 +481,98 @@ class OfficeTest extends TestCase
         $this->get("c/main/card/$new")->assertNotFound()->assertDontSee('سالم');
         $this->get("c/main/card/$new/photo")->assertNotFound();
         $this->post('employees/cards', ['ids' => [$e->id]])->assertNotFound();
+    }
+
+    public function test_chat_is_open_to_its_members_only_and_stored_encrypted(): void
+    {
+        [$x, $y] = [$this->worker('سالم'), $this->worker('خالد')];
+        $z = $this->worker('عدني', 'موظف', ['branch_id' => $this->b->id]);
+        $this->as($x)->get('chat')->assertOk()->assertSee('كل الشركة')->assertSee('فرع جدة')->assertDontSee('فرع عدن');
+        $this->post('chat', ['user' => $x->id])->assertNotFound();
+        $this->post('chat', ['user' => $y->id])->assertRedirect();
+        $room = ChatRoom::where('type', 'direct')->sole();
+        $m = $this->postJson("chat/{$room->id}/messages", ['text' => 'سر بيننا', 'file' => UploadedFile::fake()->image('كشف راتب.png', 50, 50)])->assertOk()->json('message');
+        $this->assertTrue($m['file']['image']);
+        $this->assertStringStartsWith("\x89PNG", $this->get($m['file']['url'])->assertOk()->assertHeader('Content-Type', 'image/png')->getContent());
+        // لا نص ولا اسم ملف ولا محتواه مكشوف في القاعدة
+        $this->assertStringNotContainsString('سر', DB::table('chat_messages')->value('content'));
+        $f = DB::table('stored_files')->latest('id')->first();
+        $this->assertSame('chat', $f->name);
+        $this->assertStringNotContainsString('PNG', base64_decode($f->content));
+        $this->assertSame(0, DB::table('audit_logs')->whereLike('subject_type', '%hat%')->count());
+
+        // الطرف الثاني يرى العدد ثم الرسالة
+        $this->as($y)->getJson('chat/unread')->assertJsonPath('chat', 1);
+        $this->get("chat/{$room->id}")->assertOk()->assertSee('سر بيننا');
+        $this->getJson('chat/unread')->assertJsonPath('chat', 0);
+        $this->deleteJson("chat/{$room->id}/messages/{$m['id']}")->assertForbidden();
+
+        // مدير النظام وغيره من غير الأعضاء: كأنها غير موجودة
+        foreach ([$this->admin, $z] as $other) {
+            $this->as($other)->get("chat/{$room->id}")->assertNotFound();
+            $this->getJson("chat/{$room->id}/messages?after=0")->assertNotFound();
+            $this->get($m['file']['url'])->assertNotFound();
+            $this->postJson("chat/{$room->id}/messages", ['text' => 'x'])->assertNotFound();
+        }
+        $branch = ChatRoom::where('key', 'branch:'.$this->a->id)->sole();
+        $this->as($this->admin)->get("chat/{$branch->id}")->assertNotFound();
+        $this->as($z)->get("chat/{$branch->id}")->assertNotFound();
+
+        // الحذف لكل الأعضاء، ومعه الملف
+        $this->as($x)->deleteJson("chat/{$room->id}/messages/{$m['id']}")->assertOk();
+        $this->assertNull(StoredFile::find($f->id));
+        $this->as($y)->getJson("chat/{$room->id}/messages?after=0")->assertJsonPath('messages.0.deleted', true)->assertJsonPath('messages.0.text', '')->assertJsonPath('deleted.0', $m['id']);
+    }
+
+    public function test_branch_chat_follows_membership_and_hides_earlier_messages(): void
+    {
+        [$x, $y] = [$this->worker('سالم'), $this->worker('خالد')];
+        $this->as($x)->get('chat')->assertOk();
+        $room = ChatRoom::where('key', 'branch:'.$this->a->id)->sole();
+        $first = $this->postJson("chat/{$room->id}/messages", ['text' => 'قديمة'])->assertOk()->json('message.id');
+        $this->postJson("chat/{$room->id}/messages", ['text' => ''])->assertUnprocessable();
+        $this->postJson("chat/{$room->id}/messages", ['file' => UploadedFile::fake()->create('a.exe', 5)])->assertUnprocessable();
+        // من كان عضوًا عند الإرسال تصله ولو لم يفتح المحادثة من قبل
+        $this->as($y)->getJson('chat/unread')->assertJsonPath('chat', 1);
+        $new = $this->worker('جديد');
+        $this->as($new)->getJson('chat/unread')->assertJsonPath('chat', 0);
+        $this->get("chat/{$room->id}")->assertOk()->assertDontSee('قديمة');
+        $this->getJson("chat/{$room->id}/messages?before=".($first + 1))->assertJsonCount(0, 'messages');
+        $this->as($x)->postJson("chat/{$room->id}/messages", ['text' => 'بعدها'])->assertOk();
+        $this->as($new)->getJson("chat/{$room->id}/messages?after=0")->assertJsonCount(1, 'messages');
+        // الكتم يوقف العداد فقط
+        $this->as($y)->post("chat/{$room->id}/mute", ['muted' => 1])->assertRedirect();
+        $this->getJson('chat/unread')->assertJsonPath('chat', 0);
+        // من انتقل إلى فرع آخر يخرج من محادثة فرعه السابق
+        $y->branches()->sync([$this->b->id]);
+        $y->employee->update(['branch_id' => $this->b->id]);
+        $this->as($y)->get("chat/{$room->id}")->assertNotFound();
+        // من توقف حسابه لا تُرسل إليه رسالة خاصة
+        $this->as($x)->post('chat', ['user' => $new->id]);
+        $direct = ChatRoom::where('type', 'direct')->sole();
+        $new->update(['is_active' => false]);
+        $this->as($x)->get("chat/{$direct->id}")->assertOk()->assertSee('حساب هذا الموظف موقوف.');
+        $this->postJson("chat/{$direct->id}/messages", ['text' => 'x'])->assertUnprocessable();
+    }
+
+    public function test_every_screen_has_help_that_follows_permissions(): void
+    {
+        $quiet = ['brand', 'photo', 'requests.export', 'letters.export', 'messages.file', 'items.search', 'chat.unread', 'chat.file', 'chat.messages', 'import.template'];
+        foreach (Route::getRoutes() as $r) {
+            if (in_array('GET', $r->methods(), true) && in_array('account', $r->gatherMiddleware(), true) && ! in_array($r->getName(), $quiet, true)) {
+                $this->assertNotNull(ScreenHelp::for($r->getName(), $this->admin), (string) $r->getName());
+            }
+        }
+        // كل صلاحية مذكورة معرّفة فعلًا
+        foreach (require resource_path('assistant/screens.php') as $key => $screen) {
+            foreach ($screen[2] as [$permission]) {
+                $this->assertTrue($permission === null || in_array($permission, Role::allPermissions(), true), "$key: $permission");
+            }
+        }
+        $u = $this->worker('سالم', 'موظف موارد بشرية');
+        $help = ScreenHelp::for('employees.index', $u);
+        $this->assertContains(config('erp.permissions')['المستخدمون']['users.manage'], $help['cannot']);
+        $this->assertSame([], ScreenHelp::for('employees.index', $this->admin)['cannot']);
+        $this->as($u)->get('employees')->assertOk()->assertSee('ساعدني')->assertSee('خارج صلاحيتك');
     }
 }

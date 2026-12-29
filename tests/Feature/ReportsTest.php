@@ -209,7 +209,9 @@ class ReportsTest extends TestCase
         $u->branches()->sync([$this->jeddah->id]);
         $this->actingAs($u->fresh());
         $this->app->forgetScopedInstances();
-        $this->get('income-statement?view=all')->assertOk()->assertSee('500.00')->assertDontSee('40,000')->assertDontSee('عدن');
+        $html = $this->get('income-statement?view=all')->assertOk()->assertSee('500.00')->assertDontSee('40,000')->getContent();
+        // «ساعدني» فيها الحروف نفسها
+        $this->assertDoesNotMatchRegularExpression('/(?<!سا)عدن/u', $html);
         $this->get('backup')->assertForbidden();
         $this->get('import')->assertForbidden();
         $this->get('/')->assertOk()->assertSee('قائمة الدخل')->assertDontSee('أرباح المبيعات');

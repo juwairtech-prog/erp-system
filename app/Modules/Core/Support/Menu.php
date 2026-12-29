@@ -15,6 +15,7 @@ class Menu
             __('مكتبي') => [
                 ['me', __('حسابي'), 'me.see', ['me', 'me.*']],
                 ['requests.index', __('طلباتي'), 'me.see', ['requests.index', 'requests.create', 'requests.show']],
+                ['chat.index', __('المحادثات'), null, 'chat.*'],
                 ['messages.index', __('الرسائل'), null, 'messages.*'],
                 ['assistant', __('المساعد'), null, 'assistant'],
                 ['letters.index', __('خطابات الشركة'), 'letters.manage', 'letters.*'],

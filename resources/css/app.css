@@ -92,6 +92,21 @@
         .cards-card .id-card { break-after: page; height: 85.5mm; }
         .cards .sheet:last-child, .cards-card .sheet:last-child .id-card:last-child { break-after: auto; }
     }
+    .sheet-dialog { @apply m-auto w-[min(34rem,calc(100vw-2rem))] max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-lg border border-line p-5 text-slate-800 backdrop:bg-ink/60; }
+    /* المحادثات: القائمة بجانب المحادثة، وعلى الهاتف واحدة في كل مرة */
+    .chat { @apply overflow-hidden grid md:grid-cols-[17rem_minmax(0,1fr)]; height: calc(100dvh - 12.5rem); min-height: 24rem; }
+    .chat-side { @apply flex flex-col min-h-0 md:border-e border-line; }
+    .chat-main { @apply hidden md:flex flex-col min-h-0 min-w-0; }
+    .chat-open .chat-side { @apply hidden md:flex; }
+    .chat-open .chat-main { @apply flex; }
+    .chat-log { @apply grow min-h-0 overflow-y-auto bg-canvas p-4 flex flex-col gap-2; }
+    .chat-row { @apply flex items-end gap-2 max-w-[85%] self-start; }
+    .chat-mine { @apply self-end; }
+    .chat-bubble { @apply min-w-0 rounded-lg border border-line bg-white px-3 py-2; }
+    .chat-mine .chat-bubble { @apply border-brand bg-brand text-white; }
+    [dir="rtl"] #text:placeholder-shown { direction: rtl; }
+    .chat-day { @apply self-center rounded-full bg-slate-200 px-3 py-0.5 text-xs text-slate-700; }
+    @media (max-width: 47.99rem) { .chat { height: calc(100dvh - 15rem); } }
     [hidden] { display: none !important; }
     .num { @apply tabular-nums; unicode-bidi: isolate; }
 }

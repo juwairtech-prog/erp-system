@@ -10,6 +10,8 @@
 @php($company = App\Modules\Core\Models\Setting::get('company_name', __('نظام ERP')))
 @php($logo = App\Modules\Core\Models\Setting::get('logo_file'))
 @php($unread = App\Modules\Office\Services\Messenger::unread(auth()->user()))
+@php($unreadChat = array_sum(app(App\Modules\Office\Services\Chat::class)->unreadByRoom(auth()->user())))
+@php($help = App\Modules\Office\Support\ScreenHelp::for(Route::currentRouteName(), auth()->user()))
 <aside class="hidden md:flex flex-col sticky top-0 h-screen bg-ink text-white print:hidden!">
     <a href="{{ route('home') }}" class="px-5 py-4 flex items-center gap-3 text-lg font-bold leading-snug border-b border-ink-soft">@if ($logo)<img src="{{ route('brand', 'logo') }}?v={{ $logo }}" alt="" class="size-11 shrink-0 rounded-md bg-white object-contain p-1">@endif<span>{{ $company }}</span></a>
     <nav id="sidebar" class="grow overflow-y-auto p-3 space-y-0.5" aria-label="{{ __('القائمة الرئيسية') }}">@include('partials.nav')</nav>
@@ -36,7 +38,9 @@
         </form>
         <div class="ms-auto flex items-center gap-4">
             @include('partials.locale')
-            <a class="relative inline-flex items-center min-h-11 text-ink" href="{{ route('messages.index') }}" aria-label="{{ __('الرسائل') }} {{ $unread ?: '' }}"><svg class="size-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M4 7l8 6 8-6"/></svg>@if ($unread)<span class="badge absolute top-0 -end-2">{{ $unread }}</span>@endif</a>
+            @if ($help)<button type="button" id="help-open" class="min-h-11 cursor-pointer font-semibold text-brand underline underline-offset-4">{{ __('ساعدني') }}</button>@endif
+            <a class="relative inline-flex items-center min-h-11 text-ink" href="{{ route('chat.index') }}" aria-label="{{ __('المحادثات') }}"><svg class="size-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H11l-4.500 4V16H4z"/></svg><span class="badge absolute top-0 -end-2" data-unread="chat" @unless ($unreadChat) hidden @endunless>{{ $unreadChat }}</span></a>
+            <a class="relative inline-flex items-center min-h-11 text-ink" href="{{ route('messages.index') }}" aria-label="{{ __('الرسائل') }} {{ $unread ?: '' }}"><svg class="size-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M4 7l8 6 8-6"/></svg><span class="badge absolute top-0 -end-2" data-unread="messages" @unless ($unread) hidden @endunless>{{ $unread }}</span></a>
             <a class="link flex items-center gap-2" href="{{ route('password.edit') }}"><x-avatar :user="auth()->user()" /><span class="max-sm:sr-only">{{ auth()->user()->name }}</span></a>
             <form method="post" action="{{ route('logout') }}">@csrf<button class="cursor-pointer text-muted hover:text-ink min-h-11">{{ __('خروج') }}</button></form>
         </div>
@@ -58,6 +62,7 @@
         @yield('content')
     </main>
 </div>
+@includeWhen($help, 'partials.help')
 <script>
     // يبقى موضع القائمة كما تركه المستخدم عند الانتقال بين الصفحات
     // النقر المزدوج لا يرسل المستند مرتين

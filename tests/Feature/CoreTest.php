@@ -118,7 +118,9 @@ class CoreTest extends TestCase
         AuditLog::create(['action' => 'created', 'branch_id' => null, 'subject_label' => 'سري-عام']);
 
         $this->actingAs($jed);
-        $this->get('branches')->assertOk()->assertSee('جدة')->assertDontSee('عدن');
+        $html = $this->get('branches')->assertOk()->assertSee('جدة')->getContent();
+        // «ساعدني» فيها الحروف نفسها
+        $this->assertDoesNotMatchRegularExpression('/(?<!سا)عدن/u', $html);
         $this->get('users')->assertOk()->assertSee('jeduser')->assertDontSee('adenuser')->assertDontSee('admin');
         $this->get('audit')->assertOk();
         $this->assertSame(['سري-جدة'], AuditLog::whereNotNull('subject_label')->where('subject_label', 'like', 'سري%')->pluck('subject_label')->all());

@@ -19,6 +19,7 @@ use App\Modules\Core\Http\Controllers\IntegrationController;
 use App\Modules\Core\Http\Controllers\AppIdentityController;
 use App\Modules\HR\Http\Controllers\AttendanceSetupController;
 use App\Modules\Office\Http\Controllers\AssistantController;
+use App\Modules\Office\Http\Controllers\ChatController;
 use App\Modules\Office\Http\Controllers\EmailController;
 use App\Modules\Office\Http\Controllers\LetterController;
 use App\Modules\Office\Http\Controllers\MeController;
@@ -160,6 +161,17 @@ Route::middleware(['auth', 'account'])->group(function () {
     Route::post('messages', [MessageController::class, 'store'])->middleware('throttle:30,1')->name('messages.store');
     Route::get('messages/{message}', [MessageController::class, 'show'])->name('messages.show');
     Route::get('messages/{message}/files/{file}', [MessageController::class, 'file'])->name('messages.file');
+    Route::get('chat', [ChatController::class, 'index'])->name('chat.index');
+    Route::post('chat', [ChatController::class, 'start'])->middleware('throttle:30,1')->name('chat.start');
+    Route::get('chat/unread', [ChatController::class, 'unread'])->name('chat.unread');
+    Route::prefix('chat/{room}')->whereNumber(['room', 'message'])->name('chat.')->group(function () {
+        Route::get('/', [ChatController::class, 'show'])->name('show');
+        Route::get('messages', [ChatController::class, 'messages'])->name('messages');
+        Route::post('messages', [ChatController::class, 'store'])->middleware('throttle:60,1')->name('store');
+        Route::delete('messages/{message}', [ChatController::class, 'destroy'])->name('destroy');
+        Route::get('files/{message}', [ChatController::class, 'file'])->name('file');
+        Route::post('mute', [ChatController::class, 'mute'])->name('mute');
+    });
     Route::middleware('can:mail.send')->group(function () {
         Route::get('emails', [EmailController::class, 'index'])->name('emails.index');
         Route::post('emails', [EmailController::class, 'store'])->middleware('throttle:20,1')->name('emails.store');

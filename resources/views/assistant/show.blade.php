@@ -2,10 +2,15 @@
 @section('title', __('المساعد'))
 @section('content')
 <div class="max-w-3xl">
-<p class="mb-4 text-muted">{{ __('يشرح لك النظام ويجهز طلباتك. لا يصل إلى حسابات الشركة، ولا تُحفظ أسئلتك.') }}
-@if ($engine === 'device'){{ __('النموذج يعمل داخل جهازك ولا يرسل سؤالك إلى أحد.') }}@elseif ($engine === 'server'){{ __('أسئلتك تُرسل إلى خادم النموذج الذي اختارته شركتك.') }}@endif</p>
+<p class="mb-3 text-muted">{{ __('يشرح لك النظام ويجهز طلباتك، ولا يصل إلى حسابات الشركة.') }}</p>
+<details class="mb-4 rounded-md border border-line bg-white px-4 py-2"><summary class="cursor-pointer min-h-8 font-semibold text-brand">{{ __('خصوصية أسئلتك') }}</summary><ul class="mt-2 mb-1 list-disc ps-5 space-y-1 text-muted">
+    <li>{{ __('لا يحفظ النظام أسئلتك ولا الأجوبة، ولا تظهر في سجل العمليات، فلا تراها الإدارة ولا مدير النظام.') }}</li>
+    <li>{{ __('الأسئلة الظاهرة هنا في هذه الصفحة وحدها، وتختفي عند إغلاقها أو عند الضغط على «مسح المحادثة».') }}</li>
+    <li>@if ($engine === 'device'){{ __('النموذج يعمل داخل جهازك ولا يرسل سؤالك إلى أحد.') }}@elseif ($engine === 'server'){{ __('سؤالك يُرسل إلى خادم النموذج الذي اختارته شركتك، وقد يحتفظ ذلك الخادم بسجل خاص به. لا تكتب فيه أسرارًا.') }}@else{{ __('الجواب من دليل النظام ومما كتبته شركتك، ولا يُرسل سؤالك إلى أي خدمة خارجية.') }}@endif</li>
+</ul></details>
 @if ($engine === 'device')<div id="model" class="card p-4 mb-4 flex flex-wrap items-center gap-3"><p class="grow" role="status">{{ __('يجيب الآن من دليل النظام. شغّل النموذج ليصوغ الجواب، ويُنزّل مرة واحدة فقط.') }}</p><button type="button" class="btn-quiet">{{ __('تشغيل النموذج') }}</button></div>@endif
 <div id="chat" class="space-y-4 mb-4" aria-live="polite"></div>
+<p class="mb-4"><button type="button" id="clear" class="btn-quiet" hidden>{{ __('مسح المحادثة') }}</button></p>
 <div id="ideas" class="mb-4 flex flex-wrap gap-2">@foreach (array_filter([$isEmployee ? __('جهز لي طلب إجازة') : null, $isEmployee ? __('أريد سلفة 1000') : null, $isEmployee ? __('كيف أعرف خصمياتي؟') : null, __('كيف أراسل قسمًا كاملًا؟'), auth()->user()->can('sales.invoice') ? __('كيف أسجل فاتورة بيع؟') : null, auth()->user()->can('hr.attendance') ? __('كيف أربط جهاز البصمة؟') : null]) as $idea)<button type="button" class="btn-quiet">{{ $idea }}</button>@endforeach</div>
 <form id="ask" class="card p-4 flex gap-3" data-download><label class="sr-only" for="q">{{ __('سؤالك') }}</label><input class="field" id="q" maxlength="1000" required autocomplete="off" placeholder="{{ __('اكتب سؤالك أو طلبك') }}"><button class="btn">{{ __('إرسال') }}</button></form>
 </div>
@@ -13,7 +18,10 @@
 <script>
     const chat = document.getElementById('chat'), ask = document.getElementById('ask'), q = document.getElementById('q'), model = document.getElementById('model');
     const add = (text, mine) => { const d = document.createElement('div'); d.className = 'rounded-lg px-4 py-3 whitespace-pre-line leading-relaxed ' + (mine ? 'bg-ink text-white ms-10' : 'card me-10'); d.dir = 'auto'; d.textContent = text; chat.append(d); d.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); return d; };
+    const clear = document.getElementById('clear');
+    clear.addEventListener('click', () => { chat.replaceChildren(); clear.hidden = true; q.value = ''; q.focus(); });
     const send = async (text) => {
+        clear.hidden = false;
         add(text, true); const box = add({{ Js::from(__('لحظة…')) }}), btn = ask.querySelector('button'); btn.disabled = true;
         try {
             const r = await Assistant.post({{ Js::from(route('assistant.ask')) }}, { q: text });
