@@ -11,6 +11,7 @@
     <nav class="flex flex-wrap gap-1" aria-label="{{ __('القائمة الرئيسية') }}">
         <a class="nav" href="{{ route('platform.home') }}" @if (request()->routeIs('platform.home', 'platform.companies.*')) aria-current="page" @endif>{{ __('الشركات') }}</a>
         <a class="nav" href="{{ route('platform.requests') }}" @if (request()->routeIs('platform.requests')) aria-current="page" @endif>{{ __('طلبات الشركات') }}@if ($open) <span class="badge">{{ $open }}</span>@endif</a>
+        <a class="nav" href="{{ route('platform.offsite') }}" @if (request()->routeIs('platform.offsite')) aria-current="page" @endif>{{ __('النسخ خارج الخادم') }}</a>
         <a class="nav" href="{{ route('platform.account') }}" @if (request()->routeIs('platform.account')) aria-current="page" @endif>{{ __('حسابي وبيانات التواصل') }}</a>
     </nav>
     <div class="ms-auto flex items-center gap-5"><div class="[&_button]:text-white!">@include('partials.locale')</div><form method="post" action="{{ route('platform.logout') }}">@csrf<button class="cursor-pointer min-h-11">{{ __('خروج') }}</button></form></div>

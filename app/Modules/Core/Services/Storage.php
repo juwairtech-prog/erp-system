@@ -23,7 +23,28 @@ class Storage
 {
     public const DISKS = ['database' => 'قاعدة بيانات النظام', 'server' => 'مجلد على خادم النظام', 'webdav' => 'خادم ملفات الشركة (WebDAV)', 's3' => 'تخزين سحابي (S3)'];
 
+    /** @var array<string, ?string>|null إعداد من خارج الشركة، مثل نسخ المزود */
+    private ?array $config = null;
+
     public function __construct(private Tenancy $tenancy) {}
+
+    /** نسخة تعمل بإعداد محدد بدل إعداد الشركة الحالية. */
+    public function using(array $config): static
+    {
+        $copy = clone $this;
+        $copy->config = $config;
+
+        return $copy;
+    }
+
+    private function conf(string $key): ?string
+    {
+        if ($this->config !== null) {
+            return $this->config[$key] ?? null;
+        }
+
+        return in_array($key, ['webdav_password', 's3_secret'], true) ? Secret::get($key) : Setting::get($key);
+    }
 
     /** @return array<string, string> المتاح على هذا الخادم */
     public function available(): array
@@ -177,8 +198,8 @@ class Storage
 
     private function dav(string $method, string $path, string $body, array $ok): string
     {
-        $url = rtrim((string) Setting::get('webdav_url'), '/').'/'.$path;
-        $r = Http::withOptions(SafeUrl::options($url))->withBasicAuth((string) Setting::get('webdav_user'), (string) Secret::get('webdav_password'))->timeout(120)
+        $url = rtrim((string) $this->conf('webdav_url'), '/').'/'.$path;
+        $r = Http::withOptions(SafeUrl::options($url))->withBasicAuth((string) $this->conf('webdav_user'), (string) $this->conf('webdav_password'))->timeout(120)
             ->send($method, $url, $body === '' ? [] : ['body' => $body]);
         if (! in_array($r->status(), $ok, true)) {
             throw new RuntimeException("WebDAV $method failed: ".$r->status());
@@ -190,9 +211,9 @@ class Storage
     /** توقيع AWS الإصدار الرابع، وتقبله كل الخدمات المتوافقة مع S3. */
     private function s3(string $method, string $path, string $body = ''): string
     {
-        $endpoint = rtrim((string) Setting::get('s3_endpoint'), '/');
-        $region = Setting::get('s3_region') ?: 'auto';
-        $uri = '/'.rawurlencode((string) Setting::get('s3_bucket')).'/'.implode('/', array_map('rawurlencode', explode('/', $path)));
+        $endpoint = rtrim((string) $this->conf('s3_endpoint'), '/');
+        $region = $this->conf('s3_region') ?: 'auto';
+        $uri = '/'.rawurlencode((string) $this->conf('s3_bucket')).'/'.implode('/', array_map('rawurlencode', explode('/', $path)));
         $host = parse_url($endpoint, PHP_URL_HOST).(parse_url($endpoint, PHP_URL_PORT) ? ':'.parse_url($endpoint, PHP_URL_PORT) : '');
         $time = gmdate('Ymd\THis\Z');
         $day = substr($time, 0, 8);
@@ -200,13 +221,13 @@ class Storage
         $signed = 'host;x-amz-content-sha256;x-amz-date';
         $request = "$method\n$uri\n\nhost:$host\nx-amz-content-sha256:$hash\nx-amz-date:$time\n\n$signed\n$hash";
         $scope = "$day/$region/s3/aws4_request";
-        $key = 'AWS4'.Secret::get('s3_secret');
+        $key = 'AWS4'.$this->conf('s3_secret');
         foreach ([$day, $region, 's3', 'aws4_request'] as $part) {
             $key = hash_hmac('sha256', $part, $key, true);
         }
         $signature = hash_hmac('sha256', "AWS4-HMAC-SHA256\n$time\n$scope\n".hash('sha256', $request), $key);
         $r = Http::withOptions(SafeUrl::options($endpoint))->timeout(120)->withHeaders([
-            'x-amz-content-sha256' => $hash, 'x-amz-date' => $time, 'Authorization' => 'AWS4-HMAC-SHA256 Credential='.Setting::get('s3_key')."/$scope, SignedHeaders=$signed, Signature=$signature",
+            'x-amz-content-sha256' => $hash, 'x-amz-date' => $time, 'Authorization' => 'AWS4-HMAC-SHA256 Credential='.$this->conf('s3_key')."/$scope, SignedHeaders=$signed, Signature=$signature",
         ])->send($method, $endpoint.$uri, $body === '' ? [] : ['body' => $body]);
         if (! $r->successful()) {
             throw new RuntimeException("S3 $method failed: ".$r->status());

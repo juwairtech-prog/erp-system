@@ -27,8 +27,10 @@ use App\Modules\Office\Http\Controllers\MessageController;
 use App\Modules\Office\Http\Controllers\RequestsController;
 use App\Modules\Office\Http\Controllers\SkillController;
 use App\Modules\Office\Http\Controllers\TemplateController;
+use App\Modules\Platform\Http\Controllers\OffsiteController;
 use App\Modules\Platform\Http\Controllers\RequestController;
 use App\Modules\Platform\Http\Controllers\TwoFactorController;
+use App\Modules\Platform\Http\Controllers\UpdateController;
 use App\Modules\HR\Http\Controllers\AdvanceController;
 use App\Modules\HR\Http\Controllers\AttendanceController;
 use App\Modules\HR\Http\Controllers\CardController;
@@ -80,6 +82,7 @@ Route::get('c/{code}/card/{token}', [CardController::class, 'verify'])->where('t
 Route::get('c/{code}/card/{token}/photo', [CardController::class, 'photo'])->where('token', '[A-Za-z0-9]{20}')->middleware('throttle:60,1')->name('card.photo');
 // هيكل شاشة العمل دون اتصال، بلا بيانات
 Route::get('c/{code}/offline', [OfflineController::class, 'shell'])->middleware('throttle:60,1')->name('offline.app');
+Route::get('version.json', [UpdateController::class, 'version'])->middleware('throttle:60,1')->name('version');
 Route::prefix('platform')->name('platform.')->group(function () {
     Route::get('setup', [PlatformAccountController::class, 'setup'])->name('setup');
     Route::post('setup', [PlatformAccountController::class, 'saveSetup'])->middleware('throttle:5,1');
@@ -98,6 +101,10 @@ Route::prefix('platform')->name('platform.')->group(function () {
         Route::post('two-factor', [TwoFactorController::class, 'start'])->middleware('throttle:10,1')->name('two-factor');
         Route::put('two-factor', [TwoFactorController::class, 'confirm'])->middleware('throttle:10,1');
         Route::delete('two-factor', [TwoFactorController::class, 'disable'])->middleware('throttle:10,1');
+        Route::get('offsite', [OffsiteController::class, 'show'])->name('offsite');
+        Route::put('offsite', [OffsiteController::class, 'update'])->middleware('throttle:20,1');
+        Route::post('offsite/test', [OffsiteController::class, 'test'])->middleware('throttle:10,1')->name('offsite.test');
+        Route::post('offsite/run', [OffsiteController::class, 'run'])->middleware('throttle:5,1')->name('offsite.run');
         Route::get('requests', [RequestController::class, 'index'])->name('requests');
         Route::post('requests/{companyRequest}/reply', [RequestController::class, 'reply'])->name('requests.reply');
         Route::resource('companies', CompanyController::class)->only(['create', 'store', 'show', 'edit', 'update']);
@@ -121,6 +128,9 @@ Route::middleware(['auth', 'account'])->group(function () {
     Route::put('password', [AuthController::class, 'updatePassword'])->middleware('throttle:10,1')->name('password.update');
 
     Route::get('/', HomeController::class)->name('home');
+    Route::get('updates', [UpdateController::class, 'show'])->name('updates');
+    Route::post('updates/check', [UpdateController::class, 'check'])->middleware('throttle:10,1')->name('updates.check');
+    Route::post('updates', [UpdateController::class, 'start'])->middleware('throttle:10,1')->name('updates.start');
     Route::post('current-branch', [BranchController::class, 'switch'])->name('branches.switch');
 
     Route::get('branches', [BranchController::class, 'index'])->middleware('can:branches.view')->name('branches.index');

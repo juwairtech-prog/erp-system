@@ -1,0 +1,44 @@
+# نظام ERP على خادم الشركة. القيم من ملف .env بجانب هذا الملف.
+name: erp
+services:
+  db:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_PASSWORD:?}
+      TZ: Asia/Riyadh
+    volumes: ["db:/var/lib/mysql"]
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 60
+  app:
+    image: erp-app:current
+    build: ..
+    restart: unless-stopped
+    depends_on:
+      db: { condition: service_healthy }
+    ports: ["${ERP_PORT:-8080}:8080"]
+    environment:
+      APP_ENV: production
+      APP_DEBUG: "false"
+      APP_URL: ${APP_URL:?}
+      DB_CONNECTION: mysql
+      DB_HOST: db
+      DB_PORT: "3306"
+      DB_DATABASE: erp
+      DB_USERNAME: root
+      DB_PASSWORD: ${DB_PASSWORD:?}
+      SESSION_DRIVER: database
+      CACHE_STORE: file
+      LOG_CHANNEL: stderr
+      SETUP_KEY: ${SETUP_KEY:?}
+      ERP_FILES_PATH: /data/erp
+      ERP_ALLOW_PRIVATE_HOSTS: "true"
+      ERP_UPDATE_DIR: /updates
+      ERP_UPDATE_URL: ${ERP_UPDATE_URL:-https://erp-system-production-e2c0422b.up.railway.app/version.json}
+    volumes: ["files:/data", "./updates:/updates"]
+volumes:
+  db:
+  files:

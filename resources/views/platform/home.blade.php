@@ -2,6 +2,7 @@
 @section('title', __('الشركات'))
 @section('actions')<a class="btn" href="{{ route('platform.companies.create') }}">{{ __('إضافة شركة') }}</a>@endsection
 @section('content')
+@unless (app(App\Modules\Platform\Services\Offsite::class)->ready())<p class="mb-5 rounded-md border border-amber-300 bg-amber-50 px-4 py-3 text-amber-900">{{ __('لا توجد نسخة من بيانات الشركات خارج هذا الخادم.') }} <a class="link" href="{{ route('platform.offsite') }}">{{ __('فعّل النسخ الخارجي') }}</a></p>@endunless
 @unless (auth('platform')->user()->hasTwoFactor())<p class="mb-5 rounded-md border border-amber-300 bg-amber-50 px-4 py-3 text-amber-900">{{ __('حسابك يتحكم في كل الشركات، ومحمي بكلمة مرور فقط.') }} <a class="link" href="{{ route('platform.account') }}#two-factor">{{ __('فعّل رمز التحقق') }}</a></p>@endunless
 <dl class="mb-6 grid grid-cols-2 md:grid-cols-4 gap-4">
     <div class="card p-4"><dt class="text-sm text-muted">{{ __('اشتراكات تعمل') }}</dt><dd class="text-xl font-bold num">{{ $counts['active'] }}</dd></div>

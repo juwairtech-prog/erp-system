@@ -21,7 +21,7 @@ class ResolveCompany
 
     public function handle(Request $request, Closure $next)
     {
-        if ($request->is('platform', 'platform/*', 'company', 'c/*')) {
+        if ($request->is('platform', 'platform/*', 'company', 'c/*', 'version.json')) {
             return $next($request);
         }
         $session = $request->session();

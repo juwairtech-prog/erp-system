@@ -11,6 +11,9 @@ return [
         [null, ['اضغط أي بند في «يحتاج إلى متابعتك» لتفتح مستنداته مباشرة.', 'Press any item under “Needs your attention” to open its documents.']],
         [null, ['غيّر الفرع من أعلى الصفحة، فتتغير معه كل الشاشات.', 'Change the branch at the top and every screen follows it.']],
     ]],
+    'updates' => [['الإصدار والتحديثات', 'Version and updates'], ['رقم إصدار النظام وما أضيف في كل إصدار.', 'The system version and what each release added.'], [
+        [null, ['على خادم المزود تصل التحديثات تلقائيًا. وعلى خادم الشركة يحدّثه مدير النظام من هنا.', 'On the provider’s server updates arrive automatically. On the company’s own server the system admin updates from here.']],
+    ]],
     'password.*' => [['حساب الدخول', 'Login account'], ['تغيير كلمة مرورك.', 'Change your password.'], [
         [null, ['اكتب كلمة المرور الحالية ثم الجديدة مرتين. إن نسيتها فاطلب من مدير النظام كلمة مؤقتة.', 'Enter the current password, then the new one twice. If you forgot it, ask the system admin for a temporary one.']],
     ]],

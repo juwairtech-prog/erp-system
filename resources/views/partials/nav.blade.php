@@ -8,3 +8,4 @@
     </div>
 </details>
 @endforeach
+<a class="nav mt-3 text-sm text-slate-300!" href="{{ route('updates') }}" @if (request()->routeIs('updates')) aria-current="page" @endif>{{ __('الإصدار') }} <bdi dir="ltr" class="num">{{ App\Modules\Platform\Support\Changelog::current() }}</bdi></a>

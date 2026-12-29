@@ -25,7 +25,7 @@ return Application::configure(basePath: dirname(__DIR__))
         // الشركة أولًا: قبل التحقق من المستخدم وقبل أي سجل
         $middleware->web(append: [ResolveCompany::class, SetLocale::class]);
         $middleware->prependToPriorityList(before: \Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests::class, prepend: ResolveCompany::class);
-        $middleware->alias(['account' => EnsureAccountReady::class]);
+        $middleware->alias(['account' => EnsureAccountReady::class, 'throttle' => \App\Modules\Core\Http\Middleware\ThrottlePerRoute::class]);
         $middleware->redirectGuestsTo(fn ($request) => route($request->is('platform', 'platform/*') ? 'platform.login' : 'login'));
         $middleware->redirectUsersTo(fn ($request) => route($request->is('platform/*') ? 'platform.home' : 'home'));
     })

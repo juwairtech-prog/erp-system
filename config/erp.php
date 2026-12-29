@@ -20,6 +20,10 @@ return [
     // فعّله على خادم الشركة نفسها فقط، ليتصل النظام بأجهزة داخل شبكتها
     'allow_private_hosts' => (bool) env('ERP_ALLOW_PRIVATE_HOSTS', false),
 
+    // على خادم شركة مستقلة: مجلد مشترك مع برنامج التحديث، وعنوان آخر إصدار عند المزود
+    'update_dir' => env('ERP_UPDATE_DIR'),
+    'update_url' => env('ERP_UPDATE_URL', 'https://erp-system-production-e2c0422b.up.railway.app/version.json'),
+
     'permissions' => [
         'الفروع' => [
             'branches.view' => 'عرض الفروع',

@@ -10,7 +10,9 @@ use App\Modules\Platform\Http\Middleware\ResolveCompany;
 use App\Modules\Platform\Models\Company;
 use App\Modules\Platform\Models\PlatformAdmin;
 use App\Modules\Platform\Services\Companies;
+use App\Modules\Platform\Services\Offsite;
 use App\Modules\Platform\Services\Tenancy;
+use App\Modules\Platform\Support\Changelog;
 use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
@@ -355,5 +357,110 @@ class PlatformTest extends TestCase
         $this->platform()->post("platform/companies/{$x->id}/suspend");
         $this->visitor()->get('c/alnoor');
         $this->get('login')->assertForbidden()->assertSee('النور')->assertDontSee(route('company.select'));
+    }
+
+    public function test_offsite_copy_is_encrypted_and_can_be_restored(): void
+    {
+        $dir = sys_get_temp_dir().'/erp-off-'.bin2hex(random_bytes(4));
+        config(['erp.files_path' => $dir]);
+        $this->settled('alnoor');
+        $files = [];
+        \Illuminate\Support\Facades\Http::fake(function ($r) use (&$files) {
+            $path = parse_url($r->url(), PHP_URL_PATH);
+            if ($r->method() === 'PUT') {
+                $files[$path] = $r->body();
+            } elseif ($r->method() === 'DELETE') {
+                unset($files[$path]);
+
+                return \Illuminate\Support\Facades\Http::response('', 204);
+            } elseif ($r->method() === 'GET') {
+                return isset($files[$path]) ? \Illuminate\Support\Facades\Http::response($files[$path]) : \Illuminate\Support\Facades\Http::response('', 404);
+            }
+
+            return \Illuminate\Support\Facades\Http::response('', 201);
+        });
+        $this->visitor()->get('platform/offsite')->assertRedirect(route('platform.login'));
+        $this->platform()->get('platform')->assertOk()->assertSee('لا توجد نسخة من بيانات الشركات خارج هذا الخادم.');
+        $this->post('platform/offsite/run')->assertNotFound();
+        $set = ['disk' => 'webdav', 'webdav_url' => 'https://93.184.216.34/dav', 'webdav_user' => 'u', 'webdav_password' => 'secret-dav', 'keep' => '3'];
+        $this->put('platform/offsite', $set + ['password' => 'short', 'password_confirmation' => 'short'])->assertSessionHasErrors('password');
+        $this->put('platform/offsite', $set + ['password' => 'long-seal-password', 'password_confirmation' => 'long-seal-password'])->assertSessionHasNoErrors();
+        $this->assertStringNotContainsString('long-seal', DB::connection('platform')->table('platform_settings')->where('key', 'offsite_password')->value('value'));
+        $this->get('platform/offsite')->assertOk()->assertDontSee('long-seal')->assertDontSee('secret-dav');
+        $this->post('platform/offsite/test')->assertSessionHasNoErrors();
+        $this->assertSame([], $files);
+
+        mkdir("$dir/company-1/files/2026-03", 0770, true);
+        file_put_contents("$dir/company-1/files/2026-03/abc", 'مرفق');
+        $this->post('platform/offsite/run')->assertSessionHasNoErrors();
+        $names = array_keys($files);
+        $this->assertCount(4, $names);
+        $main = collect($names)->first(fn ($n) => str_ends_with($n, '/main.sql.gz.enc'));
+        $this->assertStringNotContainsString('erp backup', $files[$main]);
+        $plain = Offsite::decrypt($files[$main], 'long-seal-password');
+        $this->assertStringContainsString('-- end of backup', gzdecode($plain));
+        // تُفك بأداة openssl وحدها، كما تقول الصفحة
+        file_put_contents("$dir/x.enc", $files[$main]);
+        exec('openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -md sha256 -pass pass:long-seal-password -in '.escapeshellarg("$dir/x.enc").' -out '.escapeshellarg("$dir/x.gz").' 2>&1', $out, $code);
+        $this->assertSame([0, $plain], [$code, file_get_contents("$dir/x.gz")]);
+
+        // المرفق لا يُرفع مرتين، ويعود إن ضاع من الخادم، ولا تبقى إلا آخر ثلاث نسخ
+        for ($i = 1; $i <= 3; $i++) {
+            $this->travel(1)->days();
+            $this->artisan('erp:offsite')->assertSuccessful();
+        }
+        $this->assertCount(10, $files);
+        $this->assertArrayNotHasKey($main, $files);
+        unlink("$dir/company-1/files/2026-03/abc");
+        $this->artisan('erp:offsite-files')->assertSuccessful();
+        $this->assertSame('مرفق', file_get_contents("$dir/company-1/files/2026-03/abc"));
+        DB::connection('platform')->table('offsite_runs')->delete();
+        DB::connection('platform')->table('offsite_files')->delete();
+        \Illuminate\Support\Facades\File::deleteDirectory($dir);
+    }
+
+    public function test_version_page_and_update_request_on_own_server(): void
+    {
+        $dir = sys_get_temp_dir().'/erp-up-'.bin2hex(random_bytes(4));
+        mkdir($dir);
+        $now = Changelog::current();
+        $this->visitor()->getJson('version.json')->assertOk()->assertJsonPath('version', $now);
+        $this->enter('main', 'secret123');
+        $this->get('updates')->assertOk()->assertSee($now)->assertDontSee('البحث عن تحديث');
+        $this->post('updates/check')->assertForbidden();
+        $this->post('updates', ['current_password' => 'secret123'])->assertForbidden();
+
+        config(['erp.update_dir' => $dir, 'erp.update_url' => 'https://93.184.216.34/version.json']);
+        \Illuminate\Support\Facades\Http::fake(['*' => \Illuminate\Support\Facades\Http::sequence()->push(['version' => $now, 'notes' => []])->push(['version' => '99.1.0; rm -rf /'])->push(['version' => '99.1.0', 'date' => '2027-01-01', 'notes' => ['<b>x</b>']])->push(['version' => '99.1.0'])->push(['version' => '99.1.0'])]);
+        $this->post('updates', ['current_password' => 'no'])->assertSessionHasErrors('current_password');
+        $this->post('updates', ['current_password' => 'secret123'])->assertSessionHasErrors('update');
+        $this->post('updates', ['current_password' => 'secret123'])->assertSessionHasErrors('update');
+        $this->assertFileDoesNotExist("$dir/request");
+        $this->from('updates')->followingRedirects()->post('updates/check')->assertOk()->assertSee('99.1.0')->assertDontSee('<b>x</b>', false);
+        $this->post('updates', ['current_password' => 'secret123'])->assertSessionHasNoErrors();
+        $this->assertSame('99.1.0', file_get_contents("$dir/request"));
+        $this->post('updates', ['current_password' => 'secret123'])->assertSessionHasErrors('update');
+        unlink("$dir/request");
+        foreach (['done', 'rolled_back', 'stopped', 'running'] as $state) {
+            file_put_contents("$dir/status.json", json_encode(['state' => $state, 'version' => '99.1.0', 'step' => 'x']));
+            $this->get('updates')->assertOk()->assertSee('99.1.0');
+        }
+        \Illuminate\Support\Facades\File::deleteDirectory($dir);
+    }
+
+    public function test_databases_are_copied_before_a_new_version(): void
+    {
+        $dir = sys_get_temp_dir().'/erp-snap-'.bin2hex(random_bytes(4));
+        config(['erp.files_path' => $dir]);
+        $this->settled('alnoor');
+        DB::connection('platform')->table('platform_settings')->where('key', 'version')->delete();
+        $this->visitor()->artisan('erp:before-update')->assertSuccessful();
+        $files = collect(glob("$dir/before-update/*/*.gz"))->mapWithKeys(fn ($f) => [basename($f, '.sql.gz') => gzdecode(file_get_contents($f))]);
+        $this->assertSame(['alnoor', 'main', 'platform'], $files->keys()->sort()->values()->all());
+        $this->assertStringContainsString('INSERT INTO `companies`', $files['platform']);
+        app(\App\Modules\Platform\Services\Updates::class)->record();
+        $this->artisan('erp:before-update')->assertSuccessful();
+        $this->assertCount(1, glob("$dir/before-update/*"));
+        \Illuminate\Support\Facades\File::deleteDirectory($dir);
     }
 }

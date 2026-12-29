@@ -13,6 +13,8 @@ fi
 # النسخة التجريبية لها قاعدة مستقلة تُنشأ أول مرة
 [ "$ERP_STAGING" != "true" ] || php -r '$n = getenv("DB_DATABASE"); preg_match("/^[a-z_]{3,40}$/", $n) || exit(1); (new PDO("mysql:host=".getenv("DB_HOST").";port=".getenv("DB_PORT"), getenv("DB_USERNAME"), getenv("DB_PASSWORD")))->exec("CREATE DATABASE IF NOT EXISTS `$n` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");'
 [ -z "$ERP_FILES_PATH" ] || mkdir -p "$ERP_FILES_PATH"
+# فشل النسخة لا يوقف الموقع، ويظهر في السجل
+php artisan erp:before-update || echo "WARNING: copy before update failed"
 php artisan erp:migrate
 php artisan config:cache
 php artisan view:cache
