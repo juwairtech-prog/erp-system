@@ -11,6 +11,9 @@ return [
     // قاعدة كل شركة جديدة: البادئة ثم رقمها
     'company_database_prefix' => env('DB_DATABASE', 'erp').'_c',
 
+    // نسخة للتجربة قبل التحديث: شريط تنبيه، ولا تظهر في محركات البحث
+    'staging' => (bool) env('ERP_STAGING', false),
+
     // مجلد دائم على الخادم للمرفقات والنسخ. الفارغ يعني أنه غير متاح
     'files_path' => env('ERP_FILES_PATH'),
 

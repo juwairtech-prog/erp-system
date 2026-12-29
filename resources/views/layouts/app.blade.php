@@ -41,6 +41,7 @@
             <form method="post" action="{{ route('logout') }}">@csrf<button class="cursor-pointer text-muted hover:text-ink min-h-11">{{ __('خروج') }}</button></form>
         </div>
     </header>
+    @include('partials.staging')
     <main class="p-4 lg:p-8 max-w-6xl">
         <div class="hidden print:flex items-center gap-4 mb-4 pb-3 border-b border-line">@if ($logo)<img src="{{ route('brand', 'logo') }}?v={{ $logo }}" alt="" class="h-14 max-w-40 object-contain">@endif<p class="text-lg font-bold">{{ $company }}</p></div>
         <div class="mb-6 flex flex-wrap items-center justify-between gap-3">

@@ -16,7 +16,7 @@ use App\Modules\Core\Http\Controllers\SetupController;
 use App\Modules\Core\Http\Controllers\UserController;
 use App\Modules\Core\Http\Controllers\LocaleController;
 use App\Modules\Core\Http\Controllers\IntegrationController;
-use App\Modules\Core\Http\Controllers\ManifestController;
+use App\Modules\Core\Http\Controllers\AppIdentityController;
 use App\Modules\HR\Http\Controllers\AttendanceSetupController;
 use App\Modules\Office\Http\Controllers\AssistantController;
 use App\Modules\Office\Http\Controllers\EmailController;
@@ -27,6 +27,7 @@ use App\Modules\Office\Http\Controllers\RequestsController;
 use App\Modules\Office\Http\Controllers\SkillController;
 use App\Modules\Office\Http\Controllers\TemplateController;
 use App\Modules\Platform\Http\Controllers\RequestController;
+use App\Modules\Platform\Http\Controllers\TwoFactorController;
 use App\Modules\HR\Http\Controllers\AdvanceController;
 use App\Modules\HR\Http\Controllers\AttendanceController;
 use App\Modules\HR\Http\Controllers\EmployeeController;
@@ -61,18 +62,22 @@ use App\Modules\Sales\Http\Controllers\ReturnController as SalesReturnController
 use Illuminate\Support\Facades\Route;
 
 Route::post('locale', LocaleController::class)->name('locale');
-Route::get('manifest.webmanifest', ManifestController::class)->name('manifest');
 
 // دخول كل شركة من رابطها، ثم لوحة مزود النظام بحساب منفصل
 Route::get('company', [CompanyLinkController::class, 'select'])->name('company.select');
 Route::post('company', [CompanyLinkController::class, 'choose'])->middleware('throttle:15,1')->name('company.choose');
 Route::get('c/{code}', [CompanyLinkController::class, 'enter'])->middleware('throttle:30,1')->name('company.enter');
+// عامة بلا دخول: المتصفح يطلب اسم التطبيق وأيقونته دون جلسة المستخدم
+Route::get('c/{code}/app.webmanifest', [AppIdentityController::class, 'manifest'])->middleware('throttle:120,1')->name('company.manifest');
+Route::get('c/{code}/icon/{kind}', [AppIdentityController::class, 'icon'])->whereIn('kind', ['logo', '180', '192', '512', 'maskable'])->middleware('throttle:240,1')->name('company.icon');
 Route::prefix('platform')->name('platform.')->group(function () {
     Route::get('setup', [PlatformAccountController::class, 'setup'])->name('setup');
     Route::post('setup', [PlatformAccountController::class, 'saveSetup'])->middleware('throttle:5,1');
     Route::middleware('guest:platform')->group(function () {
         Route::get('login', [PlatformAccountController::class, 'show'])->name('login');
         Route::post('login', [PlatformAccountController::class, 'login'])->middleware('throttle:login');
+        Route::get('verify', [TwoFactorController::class, 'show'])->name('verify');
+        Route::post('verify', [TwoFactorController::class, 'verify'])->middleware('throttle:two-factor');
     });
     Route::middleware('auth:platform')->group(function () {
         Route::get('/', [CompanyController::class, 'index'])->name('home');
@@ -80,6 +85,9 @@ Route::prefix('platform')->name('platform.')->group(function () {
         Route::put('support', [PlatformAccountController::class, 'support'])->name('support');
         Route::get('account', [PlatformAccountController::class, 'edit'])->name('account');
         Route::put('account', [PlatformAccountController::class, 'update'])->middleware('throttle:10,1');
+        Route::post('two-factor', [TwoFactorController::class, 'start'])->middleware('throttle:10,1')->name('two-factor');
+        Route::put('two-factor', [TwoFactorController::class, 'confirm'])->middleware('throttle:10,1');
+        Route::delete('two-factor', [TwoFactorController::class, 'disable'])->middleware('throttle:10,1');
         Route::get('requests', [RequestController::class, 'index'])->name('requests');
         Route::post('requests/{companyRequest}/reply', [RequestController::class, 'reply'])->name('requests.reply');
         Route::resource('companies', CompanyController::class)->only(['create', 'store', 'show', 'edit', 'update']);

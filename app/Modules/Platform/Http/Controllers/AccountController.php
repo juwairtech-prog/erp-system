@@ -29,6 +29,8 @@ class AccountController
         $admin = PlatformAdmin::orderBy('id')->first() ?? new PlatformAdmin(['name' => 'المزود']);
         $admin->fill(['username' => $data['username'], 'password' => $data['password']])->setRememberToken(null);
         $admin->save();
+        // صاحب مفتاح الخادم يستعيد الحساب حتى لو فقد هاتفه
+        $admin->clearTwoFactor();
 
         return redirect()->route('platform.login')->with('ok', __('حُفظ حساب بوابة المزود. ادخل به الآن.'));
     }
@@ -41,9 +43,18 @@ class AccountController
     public function login(Request $request)
     {
         $data = $request->validate(['username' => ['required', 'string', 'max:50'], 'password' => ['required', 'string', 'max:200']]);
-        if (! Auth::guard('platform')->attempt($data)) {
+        $guard = Auth::guard('platform');
+        if (! $guard->validate($data)) {
             return back()->withErrors(['username' => __('اسم المستخدم أو كلمة المرور غير صحيحة.')])->onlyInput('username');
         }
+        $admin = $guard->getLastAttempted();
+        if ($admin->hasTwoFactor()) {
+            $request->session()->regenerate();
+            $request->session()->put('platform_verify', ['id' => $admin->id, 'until' => now()->addMinutes(5)->timestamp]);
+
+            return redirect()->route('platform.verify');
+        }
+        $guard->login($admin);
         $request->session()->regenerate();
 
         return redirect()->intended(route('platform.home'));

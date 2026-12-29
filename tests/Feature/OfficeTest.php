@@ -372,7 +372,7 @@ class OfficeTest extends TestCase
     public function test_company_requests_reach_the_provider(): void
     {
         $this->get('subscription')->assertNotFound();
-        $this->get('manifest.webmanifest')->assertOk()->assertJsonPath('start_url', '/c/main');
+        $this->get('c/main/app.webmanifest')->assertOk()->assertJsonPath('start_url', '/c/main')->assertJsonPath('icons.0.src', '/icons/icon-192.png');
     }
 
     public function test_pages_open_in_both_languages(): void

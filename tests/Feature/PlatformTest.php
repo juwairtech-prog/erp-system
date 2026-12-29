@@ -55,7 +55,7 @@ class PlatformTest extends TestCase
     private function platform(): static
     {
         $this->visitor();
-        $admin = PlatformAdmin::first() ?? PlatformAdmin::create(['name' => 'p', 'username' => 'owner', 'password' => 'panel-secret-1']);
+        $admin = PlatformAdmin::first() ?? PlatformAdmin::create(['name' => 'p', 'username' => 'owner', 'password' => 'panel-secret-1'])->fresh();
 
         return $this->actingAs($admin, 'platform');
     }
@@ -198,7 +198,7 @@ class PlatformTest extends TestCase
     {
         $before = count(DB::select("SHOW DATABASES LIKE 'erp\\_test\\_c%'"));
         $bad = self::BASE + ['code' => 'bad', 'company_name' => 'x', 'password' => 'temp12345', 'grace_days' => 7];
-        $by = PlatformAdmin::create(['name' => 'p', 'username' => 'owner', 'password' => 'panel-secret-1']);
+        $by = PlatformAdmin::create(['name' => 'p', 'username' => 'owner', 'password' => 'panel-secret-1'])->fresh();
         try {
             app(Companies::class)->create($by, ['country_code' => 'ZZ'] + $bad);
             $this->fail();
@@ -286,5 +286,74 @@ class PlatformTest extends TestCase
         $this->assertCount(1, $files);
         $this->assertStringContainsString("company-{$x->id}/", $files[0]);
         \Illuminate\Support\Facades\File::deleteDirectory($dir);
+    }
+
+    public function test_portal_second_step(): void
+    {
+        $this->assertSame('287082', \App\Modules\Platform\Services\TwoFactor::code('GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ', 1));
+        $this->platform();
+        $admin = PlatformAdmin::sole();
+        $now = fn () => \App\Modules\Platform\Services\TwoFactor::code($admin->fresh()->twoFactorSecret(), intdiv(now()->timestamp, 30));
+        $this->post('platform/two-factor', ['two_factor_password' => 'no'])->assertSessionHasErrors('two_factor_password');
+        $this->post('platform/two-factor', ['two_factor_password' => 'panel-secret-1'])->assertSessionHasNoErrors();
+        // لا يُطلب الرمز قبل تأكيده، حتى لا يُقفل الحساب على صاحبه
+        $this->assertFalse($admin->fresh()->hasTwoFactor());
+        $this->get('platform/account')->assertOk()->assertSee('data:image/svg+xml', false);
+        $this->put('platform/two-factor', ['code' => '000000'])->assertSessionHasErrors('code');
+        $codes = $this->put('platform/two-factor', ['code' => $used = $now()])->assertSessionHasNoErrors()->getSession()->get('recovery');
+        $this->assertCount(8, $codes);
+        $this->assertTrue($admin->fresh()->hasTwoFactor());
+
+        $login = ['username' => 'owner', 'password' => 'panel-secret-1'];
+        $this->visitor()->post('platform/login', $login)->assertRedirect(route('platform.verify'));
+        $this->assertGuest('platform');
+        $this->get('platform')->assertRedirect(route('platform.login'));
+        // الرمز نفسه لا يُقبل مرتين
+        $this->post('platform/verify', ['code' => $used])->assertSessionHasErrors('code');
+        $this->travel(31)->seconds();
+        $this->post('platform/verify', ['code' => $now()])->assertRedirect(route('platform.home'));
+        $this->assertAuthenticated('platform');
+
+        foreach ([true, false] as $first) {
+            $this->travel(2)->minutes();
+            $this->visitor()->post('platform/login', $login);
+            $r = $this->post('platform/verify', ['code' => strtolower($codes[0])]);
+            $first ? $r->assertRedirect(route('platform.home')) : $r->assertSessionHasErrors('code');
+        }
+        // المهلة 5 دقائق، والتخمين محدود
+        $this->travel(6)->minutes();
+        $this->post('platform/verify', ['code' => $now()])->assertRedirect(route('platform.login'));
+        $this->visitor()->post('platform/login', $login);
+        foreach (range(1, 5) as $i) {
+            $this->post('platform/verify', ['code' => '111111']);
+        }
+        $this->post('platform/verify', ['code' => $now()])->assertTooManyRequests();
+        // استعادة صاحب الخادم توقف الرمز
+        config(['erp.setup_key' => 'server-key']);
+        $this->visitor()->post('platform/setup', ['setup_key' => 'server-key', 'password_confirmation' => 'panel-secret-1'] + $login)->assertSessionHasNoErrors();
+        $this->assertFalse($admin->fresh()->hasTwoFactor());
+    }
+
+    public function test_login_page_and_app_carry_the_company_identity(): void
+    {
+        $x = $this->settled('alnoor');
+        $this->make('alfajr');
+        $this->visitor()->get('c/alnoor');
+        // لا رابط لشركات أخرى، لا في الدخول ولا عند التوقف
+        $this->get('login')->assertOk()->assertSee('شركة alnoor')->assertDontSee(route('company.select'))->assertDontSee('شركة أخرى');
+        $this->get('c/alnoor/app.webmanifest')->assertOk()->assertJsonPath('name', 'شركة alnoor')->assertJsonPath('icons.0.src', '/icons/icon-192.png');
+        $this->enter('alnoor');
+        $this->put('settings', ['company_name' => 'النور', 'business_type' => 'general', 'reporting_currency' => 'SAR', 'logo' => \Illuminate\Http\UploadedFile::fake()->image('l.png', 400, 100)])->assertSessionHasNoErrors();
+        $this->visitor();
+        $src = $this->get('c/alnoor/app.webmanifest')->assertJsonPath('name', 'النور')->json('icons');
+        foreach ([192, 512, 512] as $i => $size) {
+            $png = $this->get($src[$i]['src'])->assertOk()->assertHeader('Content-Type', 'image/png')->getContent();
+            $this->assertSame([$size, $size], array_slice(getimagesizefromstring($png), 0, 2));
+        }
+        $this->get('c/alfajr/icon/192')->assertNotFound();
+        $this->get('c/none/app.webmanifest')->assertNotFound();
+        $this->platform()->post("platform/companies/{$x->id}/suspend");
+        $this->visitor()->get('c/alnoor');
+        $this->get('login')->assertForbidden()->assertSee('النور')->assertDontSee(route('company.select'));
     }
 }

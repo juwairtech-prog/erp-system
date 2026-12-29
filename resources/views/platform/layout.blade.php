@@ -5,6 +5,7 @@
 </head>
 <body class="min-h-screen">
 <header class="bg-ink text-white"><div class="mx-auto max-w-6xl px-4 lg:px-8 py-3 flex flex-wrap items-center gap-x-6 gap-y-2">
+    <img src="/brand/wordmark-white.png" width="840" height="303" alt="{{ __('جويرتك') }}" class="h-10 w-auto">
     <p class="text-lg font-bold">{{ DB::connection('platform')->table('platform_settings')->where('key', 'provider_name')->value('value') ?: __('بوابة مزود النظام') }}</p>
     @php($open = App\Modules\Platform\Models\CompanyRequest::where('status', 'open')->count())
     <nav class="flex flex-wrap gap-1" aria-label="{{ __('القائمة الرئيسية') }}">
@@ -14,6 +15,7 @@
     </nav>
     <div class="ms-auto flex items-center gap-5"><div class="[&_button]:text-white!">@include('partials.locale')</div><form method="post" action="{{ route('platform.logout') }}">@csrf<button class="cursor-pointer min-h-11">{{ __('خروج') }}</button></form></div>
 </div></header>
+@include('partials.staging')
 <main class="mx-auto max-w-6xl p-4 lg:p-8">
     <div class="mb-6 flex flex-wrap items-center justify-between gap-3"><h1>@yield('title')</h1>@yield('actions')</div>
     @include('partials.errors')

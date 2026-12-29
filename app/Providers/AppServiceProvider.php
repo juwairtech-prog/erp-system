@@ -64,6 +64,8 @@ class AppServiceProvider extends ServiceProvider
         Blade::directive('money', fn ($e) => "<?php echo number_format((float) ($e), 2); ?>");
         Blade::directive('qty', fn ($e) => "<?php echo rtrim(rtrim(number_format((float) ($e), 3), '0'), '.'); ?>");
 
+        // بعدد المحاولات على الحساب نفسه، من أي عنوان
+        RateLimiter::for('two-factor', fn (Request $r) => [Limit::perMinute(5)->by('2fa|'.$r->session()->get('platform_verify.id')), Limit::perMinute(20)->by($r->ip())]);
         RateLimiter::for('devices', fn (Request $r) => Limit::perMinute(240)->by($r->query('SN').'|'.$r->ip()));
         RateLimiter::for('login', fn (Request $r) => [
             Limit::perMinute(5)->by(mb_strtolower((string) $r->input('username')).'|'.$r->ip()),

@@ -9,10 +9,12 @@
 
 @theme {
     --font-sans: Plex, "Segoe UI", Tahoma, sans-serif;
-    --color-ink: #16324f;
-    --color-ink-soft: #27496d;
-    --color-brand: #0f766e;
-    --color-brand-dark: #0b5953;
+    --color-ink: #0a1152;
+    --color-ink-soft: #1f2b7a;
+    --color-brand: #1d379f;
+    --color-navy: #000360;
+    --color-gold: #db930b;
+    --color-brand-dark: #142878;
     --color-canvas: #f3f5f8;
     --color-line: #d5dce6;
     --color-muted: #55647a;
@@ -48,6 +50,9 @@
         #sidebar .nav-main { padding-block: 0.4rem; }
         #sidebar .nav { padding-block: 0.25rem; font-size: 0.9375rem; }
     }
+    .guest-brand { @apply bg-navy grid place-items-center py-7 lg:py-0; }
+    /* على الجوال يظهر الشعار فوق النموذج */
+    @media (max-width: 63.99rem) { body:has(> .guest-brand) { display: flex; flex-direction: column; } .guest-brand { order: -1; } }
     .badge { @apply inline-flex items-center justify-center min-w-5 h-5 px-1.5 rounded-full bg-amber-300 text-ink text-xs font-bold tabular-nums; }
     [hidden] { display: none !important; }
     .num { @apply tabular-nums; unicode-bidi: isolate; }
