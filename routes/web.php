@@ -30,6 +30,8 @@ use App\Modules\Platform\Http\Controllers\RequestController;
 use App\Modules\Platform\Http\Controllers\TwoFactorController;
 use App\Modules\HR\Http\Controllers\AdvanceController;
 use App\Modules\HR\Http\Controllers\AttendanceController;
+use App\Modules\HR\Http\Controllers\CardController;
+use App\Modules\HR\Http\Controllers\PhotoController;
 use App\Modules\HR\Http\Controllers\EmployeeController;
 use App\Modules\HR\Http\Controllers\LeaveController;
 use App\Modules\HR\Http\Controllers\PayrollController;
@@ -70,6 +72,9 @@ Route::get('c/{code}', [CompanyLinkController::class, 'enter'])->middleware('thr
 // عامة بلا دخول: المتصفح يطلب اسم التطبيق وأيقونته دون جلسة المستخدم
 Route::get('c/{code}/app.webmanifest', [AppIdentityController::class, 'manifest'])->middleware('throttle:120,1')->name('company.manifest');
 Route::get('c/{code}/icon/{kind}', [AppIdentityController::class, 'icon'])->whereIn('kind', ['logo', '180', '192', '512', 'maskable'])->middleware('throttle:240,1')->name('company.icon');
+// التحقق من بطاقة موظف: لمن يمسح رمزها، بلا دخول
+Route::get('c/{code}/card/{token}', [CardController::class, 'verify'])->where('token', '[A-Za-z0-9]{20}')->middleware('throttle:30,1')->name('card.verify');
+Route::get('c/{code}/card/{token}/photo', [CardController::class, 'photo'])->where('token', '[A-Za-z0-9]{20}')->middleware('throttle:60,1')->name('card.photo');
 Route::prefix('platform')->name('platform.')->group(function () {
     Route::get('setup', [PlatformAccountController::class, 'setup'])->name('setup');
     Route::post('setup', [PlatformAccountController::class, 'saveSetup'])->middleware('throttle:5,1');
@@ -138,6 +143,9 @@ Route::middleware(['auth', 'account'])->group(function () {
     // المكتب: لكل مستخدم
     Route::get('me', [MeController::class, 'show'])->name('me');
     Route::put('me', [MeController::class, 'update'])->name('me.update');
+    Route::post('me/photo', [PhotoController::class, 'mine'])->middleware('throttle:20,1')->name('me.photo');
+    Route::get('me/card', [CardController::class, 'mine'])->name('me.card');
+    Route::get('photos/{employee}', [PhotoController::class, 'show'])->whereNumber('employee')->name('photo');
     Route::get('me/payslips/{line}', [MeController::class, 'slip'])->name('me.slip');
     Route::get('requests', [RequestsController::class, 'index'])->name('requests.index');
     Route::get('requests/create/{type}', [RequestsController::class, 'create'])->name('requests.create');
@@ -231,6 +239,12 @@ Route::middleware(['auth', 'account'])->group(function () {
         }
     });
     Route::get('profit', ProfitController::class)->middleware('can:sales.profit')->name('reports.profit');
+    Route::middleware('can:hr.manage')->group(function () {
+        Route::get('employees/cards', [CardController::class, 'index'])->name('employees.cards');
+        Route::post('employees/cards', [CardController::class, 'store'])->name('employees.cards.issue');
+        Route::post('employees/{employee}/photo', [PhotoController::class, 'update'])->name('employees.photo');
+        Route::delete('employees/{employee}/photo', [PhotoController::class, 'destroy']);
+    });
     Route::resource('employees', EmployeeController::class)->only(['create', 'store', 'edit', 'update'])->middleware('can:hr.manage');
     Route::resource('employees', EmployeeController::class)->only(['index', 'show'])->middleware('can:hr.view');
     Route::resource('attendance', AttendanceController::class)->only(['index', 'store'])->middleware('can:hr.attendance');

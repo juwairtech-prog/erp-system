@@ -20,10 +20,11 @@ class Employee extends Model
     public const SALARY = ['basic', 'housing', 'transport', 'other', 'insurance_employee', 'insurance_employer'];
 
     protected $guarded = [];
+    protected $hidden = ['card_token'];
 
     protected function casts(): array
     {
-        return ['hired_on' => 'immutable_date:Y-m-d', 'left_on' => 'immutable_date:Y-m-d'] + array_fill_keys(self::SALARY, 'decimal:2');
+        return ['hired_on' => 'immutable_date:Y-m-d', 'left_on' => 'immutable_date:Y-m-d', 'card_issued_on' => 'immutable_date:Y-m-d'] + array_fill_keys(self::SALARY, 'decimal:2');
     }
 
     public function auditBranchId(): ?int
@@ -35,6 +36,16 @@ class Employee extends Model
     public function scopeWorking(Builder $q): void
     {
         $q->where(fn ($w) => $w->whereNull('left_on')->orWhere('left_on', '>=', now()->format('Y-m-d')));
+    }
+
+    public function isWorking(): bool
+    {
+        return ! $this->left_on || $this->left_on->format('Y-m-d') >= now()->format('Y-m-d');
+    }
+
+    public function photoUrl(): ?string
+    {
+        return $this->photo_id ? route('photo', $this->id, false).'?v='.$this->photo_id : null;
     }
 
     public function user(): BelongsTo

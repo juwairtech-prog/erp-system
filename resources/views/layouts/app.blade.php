@@ -37,7 +37,7 @@
         <div class="ms-auto flex items-center gap-4">
             @include('partials.locale')
             <a class="relative inline-flex items-center min-h-11 text-ink" href="{{ route('messages.index') }}" aria-label="{{ __('الرسائل') }} {{ $unread ?: '' }}"><svg class="size-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M4 7l8 6 8-6"/></svg>@if ($unread)<span class="badge absolute top-0 -end-2">{{ $unread }}</span>@endif</a>
-            <a class="link" href="{{ route('password.edit') }}">{{ auth()->user()->name }}</a>
+            <a class="link flex items-center gap-2" href="{{ route('password.edit') }}"><x-avatar :user="auth()->user()" /><span class="max-sm:sr-only">{{ auth()->user()->name }}</span></a>
             <form method="post" action="{{ route('logout') }}">@csrf<button class="cursor-pointer text-muted hover:text-ink min-h-11">{{ __('خروج') }}</button></form>
         </div>
     </header>

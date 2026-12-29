@@ -33,6 +33,6 @@ trait Auditable
 
     private static function auditable(array $values): array
     {
-        return array_diff_key($values, array_flip(['password', 'remember_token', 'created_at', 'updated_at']));
+        return array_diff_key($values, array_flip(['password', 'remember_token', 'card_token', 'created_at', 'updated_at']));
     }
 }

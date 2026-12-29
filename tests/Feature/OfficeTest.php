@@ -386,12 +386,14 @@ class OfficeTest extends TestCase
         $this->post('letters', ['date' => '2026-12-20', 'recipient' => 'Bank', 'subject' => 'Letter', 'body' => 'x']);
         DB::table('branches')->update(['name' => 'Jeddah']);
         DB::table('settings')->where('key', 'company_name')->update(['value' => 'Co']);
+        DB::table('users')->where('id', $this->admin->id)->update(['name' => 'Admin']);
+        Employee::withoutGlobalScopes()->whereKey($u->employee->id)->update(['card_token' => str_repeat('a', 20), 'card_issued_on' => '2026-12-20']);
         config(['erp.files_path' => '/tmp']);
         DB::table('assistant_skills')->insert(['name' => 'Skill', 'keywords' => 'a', 'content' => 'b']);
         $pages = [
-            [$u, ['me', 'requests', "requests/{$r->id}", "messages/{$m->id}", 'messages', 'messages?box=out', 'messages/create', 'assistant', ...array_map(fn ($t) => "requests/create/$t", array_keys(EmployeeRequest::TYPES))]],
+            [$u, ['me', 'me/card', 'requests', "requests/{$r->id}", "messages/{$m->id}", 'messages', 'messages?box=out', 'messages/create', 'assistant', ...array_map(fn ($t) => "requests/create/$t", array_keys(EmployeeRequest::TYPES))]],
             [$hr, ['review', "requests/{$r->id}", 'emails', 'attendance', 'attendance/setup', 'attendance/summary']],
-            [$this->admin, ['settings', 'integrations', 'backup', 'templates', 'templates/'.LetterTemplate::value('id').'/edit', 'skills/'.DB::table('assistant_skills')->value('id').'/edit', 'letters', 'letters/create', 'letters/'.Letter::value('id').'/edit', 'users/create', 'users/'.$u->id.'/edit', 'employees/'.$u->employee->id, 'employees/'.$u->employee->id.'/edit', 'me', 'emails']],
+            [$this->admin, ['employees', 'employees/cards?ids[]='.$u->employee->id, 'settings', 'integrations', 'backup', 'templates', 'templates/'.LetterTemplate::value('id').'/edit', 'skills/'.DB::table('assistant_skills')->value('id').'/edit', 'letters', 'letters/create', 'letters/'.Letter::value('id').'/edit', 'users/create', 'users/'.$u->id.'/edit', 'employees/'.$u->employee->id, 'employees/'.$u->employee->id.'/edit', 'me', 'emails']],
         ];
         foreach (['ar', 'en'] as $locale) {
             foreach ($pages as [$user, $list]) {
@@ -405,5 +407,76 @@ class OfficeTest extends TestCase
                 }
             }
         }
+    }
+
+    public function test_employee_photo_is_rewritten_and_seen_by_the_right_people(): void
+    {
+        $u = $this->worker('سالم');
+        $id = $u->employee->id;
+        $photo = fn ($n = 'p.jpg') => UploadedFile::fake()->image($n, 900, 700);
+        $this->as($u)->post('me/photo', ['photo' => $photo()])->assertSessionHasNoErrors();
+        $first = $u->employee()->first()->photo_id;
+        $r = $this->get("photos/$id")->assertOk();
+        $this->assertSame([600, 800], array_slice(getimagesizefromstring($r->getContent()), 0, 2));
+        $this->get('me')->assertOk()->assertSee("/photos/$id?v=$first", false);
+        // لا يغير صورة غيره، ولا يرفع ملفًا ليس صورة
+        $this->post("employees/$id/photo", ['photo' => $photo()])->assertForbidden();
+        $this->post('me/photo', ['photo' => UploadedFile::fake()->createWithContent('x.jpg', '<?php echo 1;')])->assertSessionHasErrors('photo');
+        // التغيير يحذف الملف القديم
+        $this->as($this->admin)->post("employees/$id/photo", ['photo' => $photo('n.png')])->assertSessionHasNoErrors();
+        $this->assertNull(StoredFile::find($first));
+        $this->get('employees')->assertOk()->assertSee("/photos/$id?v=", false);
+
+        // من ليس له حساب لا يرى صورته إلا الموارد البشرية في فرعه
+        $this->post('employees', ['branch_id' => $this->a->id, 'number' => '77', 'name' => 'عامل', 'hired_on' => '2025-01-01', 'annual_leave' => '21'])->assertSessionHasNoErrors();
+        $w = Employee::where('number', '77')->sole();
+        $this->post("employees/{$w->id}/photo", ['photo' => $photo()])->assertSessionHasNoErrors();
+        $this->get("photos/{$w->id}")->assertOk();
+        $this->as($u)->get("photos/{$w->id}")->assertNotFound();
+        $this->as($this->admin)->delete("employees/{$w->id}/photo")->assertSessionHasNoErrors();
+        $this->get("photos/{$w->id}")->assertNotFound();
+        $this->app['auth']->forgetGuards();
+        $this->flushSession();
+        $this->get("photos/$id")->assertRedirect('login');
+    }
+
+    public function test_employee_card_is_issued_verified_and_revoked(): void
+    {
+        $u = $this->worker('سالم', 'موظف', ['job_title' => 'أمين مستودع', 'phone' => '0555000111']);
+        $e = $u->employee;
+        $this->as($u)->post('employees/cards', ['ids' => [$e->id]])->assertForbidden();
+        $this->get('employees/cards?ids[]='.$e->id)->assertForbidden();
+        $this->get('me/card')->assertNotFound();
+
+        $this->as($this->admin)->post('employees/cards', [])->assertSessionHasErrors('ids');
+        $this->get('employees/cards?ids[]='.$e->id)->assertNotFound();
+        $this->post('employees/cards', ['ids' => [$e->id]])->assertRedirect(route('employees.cards', ['ids' => [$e->id]]));
+        $token = $e->fresh()->card_token;
+        $this->get('employees/cards?ids[]='.$e->id)->assertOk()->assertSee('سالم')->assertSee('data:image/svg+xml;base64,', false);
+        $this->get('employees/cards?paper=card&ids[]='.$e->id)->assertOk()->assertSee('54mm 85.6mm');
+        // إعادة الطباعة لا تبطل البطاقة، والرمز لا يظهر في سجل العمليات
+        $this->post('employees/cards', ['ids' => [$e->id]]);
+        $this->assertSame($token, $e->fresh()->card_token);
+        $this->assertSame(0, DB::table('audit_logs')->whereLike('changes', "%$token%")->count());
+
+        // بعد إصدارها يراها صاحبها، ولا يغير صورته بنفسه
+        $this->as($u)->get('me/card')->assertOk()->assertSee('أمين مستودع');
+        $this->post('me/photo', ['photo' => UploadedFile::fake()->image('p.jpg', 600, 800)])->assertForbidden();
+
+        // صفحة التحقق بلا دخول، ولا تكشف بيانات خاصة
+        $this->app['auth']->forgetGuards();
+        $this->flushSession();
+        $this->get("c/main/card/$token")->assertOk()->assertSee('سالم')->assertDontSee('0555000111')->assertDontSee('3000');
+        $this->get('c/main/card/'.str_repeat('a', 20))->assertNotFound()->assertDontSee('سالم');
+
+        // البديلة توقف القديمة، وانتهاء الخدمة يوقفهما
+        $this->as($this->admin)->post('employees/cards', ['ids' => [$e->id], 'replace' => 1]);
+        $new = $e->fresh()->card_token;
+        $this->get("c/main/card/$token")->assertNotFound();
+        $this->get("c/main/card/$new")->assertOk();
+        $e->fresh()->update(['left_on' => '2026-12-19']);
+        $this->get("c/main/card/$new")->assertNotFound()->assertDontSee('سالم');
+        $this->get("c/main/card/$new/photo")->assertNotFound();
+        $this->post('employees/cards', ['ids' => [$e->id]])->assertNotFound();
     }
 }

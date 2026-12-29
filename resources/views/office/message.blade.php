@@ -4,7 +4,7 @@
 <div class="max-w-3xl space-y-4">
 @foreach ($thread as $m)
 <article class="card p-5 {{ $m->sender_id === auth()->id() ? 'border-s-4 border-s-brand' : '' }}">
-    <header class="mb-3 flex flex-wrap items-baseline justify-between gap-x-4"><p><strong>{{ $m->sender?->name ?? __('النظام') }}</strong>@if ($m->audience) <span class="text-sm text-muted">{{ __('إلى') }}: {{ __($m->audience) }}</span>@endif</p><bdi dir="ltr" class="num text-sm text-muted">{{ substr($m->created_at, 0, 16) }}</bdi></header>
+    <header class="mb-3 flex flex-wrap items-center justify-between gap-x-4"><p class="flex flex-wrap items-center gap-x-3">@if ($m->sender)<x-avatar :user="$m->sender" />@endif<strong>{{ $m->sender?->name ?? __('النظام') }}</strong>@if ($m->audience) <span class="text-sm text-muted">{{ __('إلى') }}: {{ __($m->audience) }}</span>@endif</p><bdi dir="ltr" class="num text-sm text-muted">{{ substr($m->created_at, 0, 16) }}</bdi></header>
     <p class="whitespace-pre-line leading-relaxed break-words">{{ $m->body }}</p>
     @if ($m->link)<p class="mt-3"><a class="btn-quiet" href="{{ url($m->link) }}">{{ __('فتح') }}</a></p>@endif
     @if ($m->files->isNotEmpty())<ul class="mt-4 pt-3 border-t border-line space-y-1">@foreach ($m->files as $f)<li><a class="link break-words" href="{{ route('messages.file', [$m, $f]) }}"><bdi>{{ $f->name }}</bdi></a> <span class="text-sm text-muted num">{{ number_format($f->size / 1024) }} KB</span></li>@endforeach</ul>@endif

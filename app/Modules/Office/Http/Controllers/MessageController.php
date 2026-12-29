@@ -23,7 +23,7 @@ class MessageController
         $box = $request->validate(['box' => ['nullable', Rule::in(['in', 'out'])], 'q' => ['nullable', 'string', 'max:100']]) + ['box' => 'in'];
         $user = $request->user();
 
-        return view('office.messages', ['box' => $box['box'] ?? 'in', 'messages' => Message::with(['sender', 'recipients' => fn ($q) => $q->select('users.id', 'users.name')])->withCount('files')
+        return view('office.messages', ['box' => $box['box'] ?? 'in', 'messages' => Message::with(['sender.employee', 'recipients' => fn ($q) => $q->select('users.id', 'users.name')])->withCount('files')
             ->when(($box['box'] ?? 'in') === 'in', fn ($q) => $q->whereHas('recipients', fn ($r) => $r->where('users.id', $user->id)), fn ($q) => $q->where('sender_id', $user->id))
             ->when($box['q'] ?? null, fn ($q, $v) => $q->where(fn ($w) => $w->whereLike('subject', "%$v%")->orWhereLike('body', "%$v%")))->latest('id')->paginate(25)->withQueryString()]);
     }
@@ -70,7 +70,7 @@ class MessageController
         $m = Message::for($user)->findOrFail($message);
         // المحادثة كاملة، لكن ما ليس له أو منه لا يظهر
         $root = $m->parent_id ?? $m->id;
-        $thread = Message::for($user)->with('sender', 'recipients', 'files')->where(fn ($q) => $q->whereKey($root)->orWhere('parent_id', $root))->orderBy('id')->get();
+        $thread = Message::for($user)->with('sender.employee', 'recipients', 'files')->where(fn ($q) => $q->whereKey($root)->orWhere('parent_id', $root))->orderBy('id')->get();
         DB::table('message_recipients')->where('user_id', $user->id)->whereIn('message_id', $thread->modelKeys())->whereNull('read_at')->update(['read_at' => now()]);
 
         return view('office.message', ['thread' => $thread, 'last' => $thread->whereNotNull('sender_id')->last()]);
@@ -85,7 +85,7 @@ class MessageController
 
     private function people(User $user)
     {
-        return User::where('is_active', true)->whereKeyNot($user->id)->with('employee:id,user_id,department,job_title', 'role')->orderBy('name')->get(['id', 'name', 'role_id']);
+        return User::where('is_active', true)->whereKeyNot($user->id)->with('employee:id,user_id,name,department,job_title,photo_id', 'role')->orderBy('name')->get(['id', 'name', 'role_id']);
     }
 
     private function wide(User $user, callable $list): array

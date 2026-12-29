@@ -1,6 +1,6 @@
 @extends('layouts.app')
 @section('title', $e->name)
-@section('actions')<div class="flex flex-wrap gap-3"><a class="btn" href="{{ route('requests.index') }}">{{ __('تقديم طلب') }}</a></div>@endsection
+@section('actions')<div class="flex flex-wrap gap-3">@if ($e->card_token && $e->isWorking())<a class="btn-quiet" href="{{ route('me.card') }}">{{ __('بطاقتي') }}</a>@endif<a class="btn" href="{{ route('requests.index') }}">{{ __('تقديم طلب') }}</a></div>@endsection
 @section('content')
 @php($cur = $e->branch->currency_code)
 @php($money = fn ($v) => number_format((float) $v, 2))
@@ -34,6 +34,7 @@
 @if ($advances->isNotEmpty())<section class="card overflow-x-auto"><h2 class="px-4 pt-4 pb-2">{{ __('السلف') }}</h2><table class="table"><thead><tr><th>{{ __('التاريخ') }}</th><th>{{ __('المبلغ') }}</th><th>{{ __('القسط الشهري') }}</th><th>{{ __('المتبقي') }}</th></tr></thead><tbody>@foreach ($advances as $a)<tr><td class="whitespace-nowrap"><bdi dir="ltr" class="num">{{ $a->date->format('Y-m-d') }}</bdi></td><td class="num">{{ $money($a->amount) }}</td><td class="num">{{ $money($a->monthly) }}</td><td class="num font-semibold">{{ $money($a->left()) }}</td></tr>@endforeach</tbody></table></section>@endif
 @if ($leaves->isNotEmpty())<section class="card overflow-x-auto"><h2 class="px-4 pt-4 pb-2">{{ __('الإجازات') }}</h2><table class="table"><tbody>@foreach ($leaves as $l)<tr><td>{{ __(App\Modules\HR\Models\Leave::TYPES[$l->type]) }}</td><td><bdi dir="ltr" class="num">{{ $l->from_date->format('Y-m-d') }}</bdi> {{ __('إلى') }} <bdi dir="ltr" class="num">{{ $l->to_date->format('Y-m-d') }}</bdi></td><td>{{ __(App\Modules\HR\Models\Leave::STATUSES[$l->status]) }}</td></tr>@endforeach</tbody></table></section>@endif
 <section class="card p-6 space-y-5"><h2>{{ __('بياناتي') }}</h2>
+    <div class="flex flex-wrap items-start gap-5"><div class="w-28">@if ($e->card_token)<x-photo :employee="$e" />@else<x-photo :employee="$e" :action="route('me.photo')" />@endif</div><p class="grow basis-40 text-sm text-muted">{{ $e->card_token ? __('صدرت بطاقتك بهذه الصورة. اطلب تغييرها من الموارد البشرية.') : __('تظهر لزملائك في الرسائل، وفي بطاقتك عند إصدارها.') }}</p></div>
     <form method="post" action="{{ route('me.update') }}" class="space-y-5">@csrf @method('put')
         <div class="grid sm:grid-cols-2 gap-5"><x-input name="email" label="البريد الإلكتروني" type="email" :value="$e->email" dir="ltr" /><x-input name="phone" label="الهاتف" type="tel" :value="$e->phone" dir="ltr" /></div>
         <button class="btn">{{ __('حفظ بياناتي') }}</button>
