@@ -44,12 +44,12 @@ class RoleController
         $this->authorizeEdit($request, $role);
 
         if ($role->users()->exists()) {
-            return back()->withErrors(['role' => 'لا يُحذف دور مرتبط بمستخدمين. انقلهم إلى دور آخر أولًا.']);
+            return back()->withErrors(['role' => __('لا يُحذف دور مرتبط بمستخدمين. انقلهم إلى دور آخر أولًا.')]);
         }
 
         DB::transaction(fn () => $role->delete());
 
-        return redirect()->route('roles.index')->with('ok', 'حُذف الدور.');
+        return redirect()->route('roles.index')->with('ok', __('حُذف الدور.'));
     }
 
     private function save(Request $request, Role $role)
@@ -70,7 +70,7 @@ class RoleController
             }
         });
 
-        return redirect()->route('roles.index')->with('ok', "حُفظ دور {$role->name}.");
+        return redirect()->route('roles.index')->with('ok', __('حُفظ دور :v1.', ['v1' => $role->name]));
     }
 
     private function authorizeEdit(Request $request, Role $role): void

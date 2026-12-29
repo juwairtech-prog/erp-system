@@ -35,6 +35,6 @@ class SettingController
             });
         }
 
-        return back()->with('ok', 'حُفظت الإعدادات.');
+        return back()->with('ok', __('حُفظت الإعدادات.'));
     }
 }

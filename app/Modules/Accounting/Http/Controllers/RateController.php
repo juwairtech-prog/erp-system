@@ -37,6 +37,6 @@ class RateController
             AuditLogger::log('rate_changed', null, ['old' => [$label => $old], 'new' => [$label => $data['rate']]], $branch->id);
         });
 
-        return back()->with('ok', 'حُفظ سعر الصرف. القيود السابقة تحتفظ بسعرها.');
+        return back()->with('ok', __('حُفظ سعر الصرف. القيود السابقة تحتفظ بسعرها.'));
     }
 }

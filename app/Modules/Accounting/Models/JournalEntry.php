@@ -37,7 +37,7 @@ class JournalEntry extends Model
 
     public function auditLabel(): string
     {
-        return $this->number ?? 'مسودة '.$this->id;
+        return $this->number ?? '#'.$this->id;
     }
 
     public function lines(): HasMany

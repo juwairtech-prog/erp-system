@@ -34,7 +34,7 @@ class JournalController
     public function create()
     {
         if (! $this->current->branch()) {
-            return redirect()->route('journal.index')->withErrors(['entry' => 'اختر الفرع من أعلى الصفحة أولًا، ثم أضف القيد.']);
+            return redirect()->route('journal.index')->withErrors(['entry' => __('اختر الفرع من أعلى الصفحة أولًا، ثم أضف القيد.')]);
         }
 
         return $this->form(new JournalEntry(['date' => now()->format('Y-m-d')]), $this->current->branch());
@@ -69,22 +69,25 @@ class JournalController
     {
         $entry = $this->journal->post($entry, $request->user());
 
-        return redirect()->route('journal.show', $entry)->with('ok', "رُحّل القيد برقم {$entry->number}.");
+        return redirect()->route('journal.show', $entry)->with('ok', __('رُحّل القيد برقم :v1.', ['v1' => $entry->number]));
     }
 
     public function reverse(Request $request, JournalEntry $entry)
     {
+        if ($entry->source_type) {
+            return back()->withErrors(['entry' => __('هذا القيد صادر من مستند آخر. صحّح المستند نفسه.')]);
+        }
         $data = $request->validate(['date' => ['required', 'date_format:Y-m-d']]);
         $reversal = $this->journal->reverse($entry, $request->user(), $data['date']);
 
-        return redirect()->route('journal.show', $reversal)->with('ok', "عُكس القيد {$entry->number} بالقيد {$reversal->number}.");
+        return redirect()->route('journal.show', $reversal)->with('ok', __('عُكس القيد :v1 بالقيد :v2.', ['v1' => $entry->number, 'v2' => $reversal->number]));
     }
 
     public function destroy(JournalEntry $entry)
     {
         $this->journal->deleteDraft($entry);
 
-        return redirect()->route('journal.index')->with('ok', 'حُذفت المسودة.');
+        return redirect()->route('journal.index')->with('ok', __('حُذفت المسودة.'));
     }
 
     private function save(Request $request, Branch $branch, ?JournalEntry $entry = null)
@@ -95,7 +98,7 @@ class JournalController
             'date' => ['required', 'date_format:Y-m-d'],
             'description' => ['required', 'string', 'max:255'],
             'lines' => ['required', 'array', 'min:2', 'max:200'],
-            'lines.*.account_id' => ['required', Rule::exists('accounts', 'id')->where('is_group', false)->where('is_active', true)],
+            'lines.*.account_id' => ['required', Rule::in(Account::manual()->pluck('id'))],
             'lines.*.description' => ['nullable', 'string', 'max:255'],
             'lines.*.currency_code' => ['nullable', 'exists:currencies,code'],
             'lines.*.exchange_rate' => ['nullable', 'numeric', 'decimal:0,8', 'gt:0', 'max:999999999'],
@@ -111,7 +114,7 @@ class JournalController
             return $post ? $this->journal->post($saved, $request->user()) : $saved;
         }, 3);
 
-        return redirect()->route('journal.show', $entry)->with('ok', $post ? "رُحّل القيد برقم {$entry->number}." : 'حُفظت المسودة. لن تظهر في التقارير قبل ترحيلها.');
+        return redirect()->route('journal.show', $entry)->with('ok', $post ? __('رُحّل القيد برقم :v1.', ['v1' => $entry->number]) : 'حُفظت المسودة. لن تظهر في التقارير قبل ترحيلها.');
     }
 
     private function form(JournalEntry $entry, Branch $branch)
@@ -121,7 +124,7 @@ class JournalController
 
         return view('accounting.entry-form', [
             'entry' => $entry, 'branch' => $branch->loadMissing('currency'), 'rates' => $rates, 'currencies' => Currency::all(),
-            'accounts' => Account::postable()->orderBy('code')->get(['id', 'code', 'name']),
+            'accounts' => Account::manual()->orderBy('code')->get(['id', 'code', 'name']),
             'lines' => old('lines', $entry->exists ? $entry->lines->map(fn ($l) => [
                 'account_id' => $l->account_id, 'description' => $l->description, 'currency_code' => $l->currency_code, 'exchange_rate' => (float) $l->exchange_rate,
                 'debit' => (float) $l->foreign_debit ? $l->foreign_debit : '', 'credit' => (float) $l->foreign_credit ? $l->foreign_credit : '',

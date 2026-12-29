@@ -70,13 +70,13 @@ class AccountController
             $parent = Account::findOrFail($data['parent_id']);
             for ($up = $parent; $up; $up = $up->parent) {
                 if ($account->exists && $up->is($account)) {
-                    throw ValidationException::withMessages(['parent_id' => 'لا يكون الحساب تابعًا لنفسه أو لأحد فروعه.']);
+                    throw ValidationException::withMessages(['parent_id' => __('لا يكون الحساب تابعًا لنفسه أو لأحد فروعه.')]);
                 }
             }
             $data['type'] = $parent->type;
             $data['is_group'] = $request->boolean('is_group');
             if ($account->exists && $account->children()->exists() && (! $data['is_group'] || $data['type'] !== $account->type)) {
-                throw ValidationException::withMessages(['is_group' => 'تحت هذا الحساب حسابات فرعية. انقلها أولًا.']);
+                throw ValidationException::withMessages(['is_group' => __('تحت هذا الحساب حسابات فرعية. انقلها أولًا.')]);
             }
         }
         if (! $account->system_key && $account->parent_id !== null || ! $account->exists) {
@@ -84,6 +84,6 @@ class AccountController
         }
         $account->fill($data)->save();
 
-        return redirect()->route('accounts.index')->with('ok', "حُفظ حساب {$account->name}.");
+        return redirect()->route('accounts.index')->with('ok', __('حُفظ حساب :v1.', ['v1' => $account->name]));
     }
 }

@@ -1,24 +1,32 @@
 @php($groups = [
-    '' => [['home', 'الرئيسية', null, 'home']],
-    'المحاسبة' => [
-        ['journal.index', 'القيود اليومية', 'journal.view', 'journal.*'],
-        ['reports.trial-balance', 'ميزان المراجعة', 'reports.view', 'reports.trial-balance'],
-        ['reports.statement', 'كشف حساب', 'reports.view', 'reports.statement'],
-        ['accounts.index', 'دليل الحسابات', 'accounts.view', 'accounts.*'],
-        ['rates.index', 'أسعار الصرف', 'rates.manage', 'rates.*'],
-        ['periods.index', 'إقفال الفترات', 'periods.manage', 'periods.*'],
+    '' => [['home', __('الرئيسية'), null, 'home']],
+    __('المخزون') => [
+        ['items.index', __('الأصناف'), 'inventory.view', 'items.*'],
+        ['stock.index', __('أرصدة المخزون'), 'inventory.view', 'stock.*'],
+        ['adjustments.index', __('إدخال وإخراج'), 'stock.adjust', 'adjustments.*'],
+        ['transfers.index', __('التحويلات'), 'stock.transfer', 'transfers.*'],
+        ['counts.index', __('الجرد'), 'stock.count', 'counts.*'],
+        ['warehouses.index', __('المستودعات'), 'warehouses.manage', 'warehouses.*'],
     ],
-    'الإدارة' => [
-        ['branches.index', 'الفروع', 'branches.view', 'branches.*'],
-        ['users.index', 'المستخدمون', 'users.view', 'users.*'],
-        ['roles.index', 'الأدوار والصلاحيات', 'roles.manage', 'roles.*'],
-        ['settings.edit', 'إعدادات الشركة', 'settings.manage', 'settings.*'],
-        ['audit.index', 'سجل العمليات', 'audit.view', 'audit.*'],
+    __('المحاسبة') => [
+        ['journal.index', __('القيود اليومية'), 'journal.view', 'journal.*'],
+        ['reports.trial-balance', __('ميزان المراجعة'), 'reports.view', 'reports.trial-balance'],
+        ['reports.statement', __('كشف حساب'), 'reports.view', 'reports.statement'],
+        ['accounts.index', __('دليل الحسابات'), 'accounts.view', 'accounts.*'],
+        ['rates.index', __('أسعار الصرف'), 'rates.manage', 'rates.*'],
+        ['periods.index', __('إقفال الفترات'), 'periods.manage', 'periods.*'],
+    ],
+    __('الإدارة') => [
+        ['branches.index', __('الفروع'), 'branches.view', 'branches.*'],
+        ['users.index', __('المستخدمون'), 'users.view', 'users.*'],
+        ['roles.index', __('الأدوار والصلاحيات'), 'roles.manage', 'roles.*'],
+        ['settings.edit', __('إعدادات الشركة'), 'settings.manage', 'settings.*'],
+        ['audit.index', __('سجل العمليات'), 'audit.view', 'audit.*'],
     ],
 ])
 @foreach ($groups as $title => $items)
     @php($items = array_filter($items, fn ($i) => ! $i[2] || auth()->user()->can($i[2])))
-    @if ($items && $title)<p class="px-4 pt-4 pb-1 text-sm text-slate-400">{{ $title }}</p>@endif
+    @if ($items && $title)<p class="nav-title">{{ $title }}</p>@endif
     @foreach ($items as [$route, $label, $permission, $pattern])
         <a class="nav" href="{{ route($route) }}" @if (request()->routeIs($pattern)) aria-current="page" @endif>{{ $label }}</a>
     @endforeach

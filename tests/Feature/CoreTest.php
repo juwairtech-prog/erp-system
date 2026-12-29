@@ -59,6 +59,7 @@ class CoreTest extends TestCase
 
         DB::table('audit_logs')->delete();
         User::query()->toBase()->delete();
+        DB::table('warehouses')->delete();
         Branch::query()->toBase()->delete();
         Role::query()->toBase()->delete();
 

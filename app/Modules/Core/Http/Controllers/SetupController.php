@@ -44,7 +44,7 @@ class SetupController
         ]);
 
         if (! app()->isLocal() && (! config('erp.setup_key') || ! hash_equals((string) config('erp.setup_key'), $data['setup_key']))) {
-            return back()->withErrors(['setup_key' => 'مفتاح الإعداد غير صحيح.'])->withInput($request->except('password', 'password_confirmation', 'setup_key'));
+            return back()->withErrors(['setup_key' => __('مفتاح الإعداد غير صحيح.')])->withInput($request->except('password', 'password_confirmation', 'setup_key'));
         }
 
         $user = DB::transaction(function () use ($data) {
@@ -75,6 +75,6 @@ class SetupController
         $request->session()->regenerate();
         AuditLogger::log('login', $user);
 
-        return redirect()->route('home')->with('ok', 'اكتمل الإعداد. أضف الآن بقية الفروع والمستخدمين.');
+        return redirect()->route('home')->with('ok', __('اكتمل الإعداد. أضف الآن بقية الفروع والمستخدمين.'));
     }
 }

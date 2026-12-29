@@ -33,7 +33,7 @@ class BranchController
     {
         $branch = Branch::create($this->validated($request));
 
-        return redirect()->route('branches.index')->with('ok', "أُضيف فرع {$branch->name}.");
+        return redirect()->route('branches.index')->with('ok', __('أُضيف فرع :v1.', ['v1' => $branch->name]));
     }
 
     public function edit(Branch $branch)
@@ -46,18 +46,18 @@ class BranchController
         $data = $this->validated($request, $branch);
 
         if (! $data['is_active'] && ! Branch::whereKeyNot($branch->id)->where('is_active', true)->exists()) {
-            return back()->withErrors(['is_active' => 'لا يمكن إيقاف آخر فرع نشط.'])->withInput();
+            return back()->withErrors(['is_active' => __('لا يمكن إيقاف آخر فرع نشط.')])->withInput();
         }
 
         // تغيير العملة أو الرقم بعد تسجيل القيود يفسد الأرصدة وترقيم المستندات.
         $changed = (int) $data['number'] !== $branch->number || $data['currency_code'] !== $branch->currency_code;
         if ($changed && DB::table('journal_entries')->where('branch_id', $branch->id)->exists()) {
-            return back()->withErrors(['currency_code' => 'على هذا الفرع قيود، فلا يمكن تغيير رقمه أو عملته.'])->withInput();
+            return back()->withErrors(['currency_code' => __('على هذا الفرع قيود، فلا يمكن تغيير رقمه أو عملته.')])->withInput();
         }
 
         $branch->update($data);
 
-        return redirect()->route('branches.index')->with('ok', "حُفظت بيانات فرع {$branch->name}.");
+        return redirect()->route('branches.index')->with('ok', __('حُفظت بيانات فرع :v1.', ['v1' => $branch->name]));
     }
 
     public function switch(Request $request)

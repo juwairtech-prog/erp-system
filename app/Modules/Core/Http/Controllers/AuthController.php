@@ -20,7 +20,7 @@ class AuthController
         $data = $request->validate(['username' => ['required', 'string', 'max:50'], 'password' => ['required', 'string', 'max:200']]);
 
         if (! Auth::attempt($data + ['is_active' => true], $request->boolean('remember'))) {
-            return back()->withErrors(['username' => 'اسم المستخدم أو كلمة المرور غير صحيحة.'])->onlyInput('username');
+            return back()->withErrors(['username' => __('اسم المستخدم أو كلمة المرور غير صحيحة.')])->onlyInput('username');
         }
 
         $request->session()->regenerate();
@@ -55,6 +55,6 @@ class AuthController
         AuditLogger::log('password_changed', $request->user());
         $request->session()->regenerate();
 
-        return redirect()->route('home')->with('ok', 'تم تغيير كلمة المرور.');
+        return redirect()->route('home')->with('ok', __('تم تغيير كلمة المرور.'));
     }
 }

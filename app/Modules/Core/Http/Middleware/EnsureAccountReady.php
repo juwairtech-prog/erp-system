@@ -21,7 +21,7 @@ class EnsureAccountReady
             $request->session()->invalidate();
             $request->session()->regenerateToken();
 
-            return redirect()->route('login')->withErrors(['username' => 'هذا الحساب موقوف. راجع مدير النظام.']);
+            return redirect()->route('login')->withErrors(['username' => __('هذا الحساب موقوف. راجع مدير النظام.')]);
         }
 
         $this->current->resolve($user, $request->session()->get('branch_id'));

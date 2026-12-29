@@ -65,13 +65,13 @@ class UserController
         $branchIds = array_map('intval', $data['branches'] ?? []);
 
         if (! $all && $branchIds === []) {
-            throw ValidationException::withMessages(['branches' => 'اختر فرعًا واحدًا على الأقل.']);
+            throw ValidationException::withMessages(['branches' => __('اختر فرعًا واحدًا على الأقل.')]);
         }
 
         $attributes = ['name' => $data['name'], 'username' => $data['username'], 'role_id' => $role->id, 'all_branches' => $all, 'is_active' => $request->boolean('is_active')];
 
         if ($user->is($actor) && (! $attributes['is_active'] || $role->id !== $actor->role_id || $all !== $actor->all_branches)) {
-            throw ValidationException::withMessages(['role_id' => 'لا يمكنك إيقاف حسابك أو تغيير دورك أو نطاق فروعك بنفسك.']);
+            throw ValidationException::withMessages(['role_id' => __('لا يمكنك إيقاف حسابك أو تغيير دورك أو نطاق فروعك بنفسك.')]);
         }
 
         if (filled($data['password'] ?? null)) {
@@ -95,7 +95,7 @@ class UserController
             }
         });
 
-        return redirect()->route('users.index')->with('ok', $isNew ? "أُضيف المستخدم {$user->name}." : "حُفظت بيانات {$user->name}.");
+        return redirect()->route('users.index')->with('ok', $isNew ? __('أُضيف المستخدم :v1.', ['v1' => $user->name]) : __('حُفظت بيانات :v1.', ['v1' => $user->name]));
     }
 
     private function form(Request $request, User $user)

@@ -25,11 +25,11 @@ class PeriodController
             $branch = Branch::query()->lockForUpdate()->findOrFail($id);
             $drafts = $date ? JournalEntry::withoutGlobalScope('branch')->where('branch_id', $id)->where('status', 'draft')->where('date', '<=', $date)->count() : 0;
             if ($drafts) {
-                throw ValidationException::withMessages(['closed_through' => "في هذه الفترة مسودات لم تُرحَّل، وعددها {$drafts}. رحّلها أو احذفها أولًا."]);
+                throw ValidationException::withMessages(['closed_through' => __('في هذه الفترة مسودات لم تُرحَّل، وعددها :v1. رحّلها أو احذفها أولًا.', ['v1' => $drafts])]);
             }
             $branch->update(['closed_through' => $date]);
         });
 
-        return back()->with('ok', $date ? "أُقفلت الفترة حتى $date." : 'فُتحت كل الفترات.');
+        return back()->with('ok', $date ? __('أُقفلت الفترة حتى :v1.', ['v1' => $date]) : 'فُتحت كل الفترات.');
     }
 }

@@ -38,6 +38,12 @@ class Account extends Model
         $q->where('is_group', false)->where('is_active', true);
     }
 
+    /** حساب المخزون يتحرك من مستندات المخزون فقط، حتى يبقى مطابقًا لقيمتها. */
+    public function scopeManual(Builder $q): void
+    {
+        $q->postable()->where(fn ($w) => $w->whereNull('system_key')->orWhereNot('system_key', 'inventory'));
+    }
+
     /** يُفحص في كل الفروع، لا في الفرع الحالي وحده. */
     public function hasMovements(): bool
     {

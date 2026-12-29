@@ -13,8 +13,16 @@ use App\Modules\Core\Http\Controllers\RoleController;
 use App\Modules\Core\Http\Controllers\SettingController;
 use App\Modules\Core\Http\Controllers\SetupController;
 use App\Modules\Core\Http\Controllers\UserController;
+use App\Modules\Core\Http\Controllers\LocaleController;
+use App\Modules\Inventory\Http\Controllers\AdjustmentController;
+use App\Modules\Inventory\Http\Controllers\CountController;
+use App\Modules\Inventory\Http\Controllers\ItemController;
+use App\Modules\Inventory\Http\Controllers\StockController;
+use App\Modules\Inventory\Http\Controllers\TransferController;
+use App\Modules\Inventory\Http\Controllers\WarehouseController;
 use Illuminate\Support\Facades\Route;
 
+Route::post('locale', LocaleController::class)->name('locale');
 Route::get('setup', [SetupController::class, 'show'])->name('setup');
 Route::post('setup', [SetupController::class, 'store'])->middleware('throttle:10,1');
 
@@ -41,6 +49,27 @@ Route::middleware(['auth', 'account'])->group(function () {
 
     Route::get('settings', [SettingController::class, 'edit'])->middleware('can:settings.manage')->name('settings.edit');
     Route::put('settings', [SettingController::class, 'update'])->middleware('can:settings.manage')->name('settings.update');
+
+    Route::resource('items', ItemController::class)->only(['create', 'store', 'edit', 'update'])->middleware('can:items.manage');
+    Route::middleware('can:inventory.view')->group(function () {
+        Route::get('items', [ItemController::class, 'index'])->name('items.index');
+        Route::get('items/search', [ItemController::class, 'search'])->name('items.search');
+        Route::get('items/{item}', [ItemController::class, 'show'])->name('items.show');
+        Route::get('stock', StockController::class)->name('stock.index');
+    });
+    Route::resource('warehouses', WarehouseController::class)->only(['index', 'create', 'store', 'edit', 'update'])->middleware('can:warehouses.manage');
+    Route::resource('adjustments', AdjustmentController::class)->only(['index', 'create', 'store', 'show'])->middleware('can:stock.adjust');
+    Route::middleware('can:stock.transfer')->group(function () {
+        Route::resource('transfers', TransferController::class)->only(['index', 'create', 'store', 'show']);
+        Route::post('transfers/{transfer}/receive', [TransferController::class, 'receive'])->name('transfers.receive');
+        Route::post('transfers/{transfer}/cancel', [TransferController::class, 'cancel'])->name('transfers.cancel');
+    });
+    Route::middleware('can:stock.count')->group(function () {
+        Route::resource('counts', CountController::class)->except('edit');
+        Route::get('counts/{count}/sheet', [CountController::class, 'sheet'])->name('counts.sheet');
+        Route::post('counts/{count}/refresh', [CountController::class, 'refresh'])->name('counts.refresh');
+        Route::post('counts/{count}/post', [CountController::class, 'post'])->middleware('can:stock.count_post')->name('counts.post');
+    });
 
     Route::get('accounts', [AccountController::class, 'index'])->middleware('can:accounts.view')->name('accounts.index');
     Route::resource('accounts', AccountController::class)->only(['create', 'store', 'edit', 'update'])->middleware('can:accounts.manage');

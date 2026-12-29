@@ -1,5 +1,5 @@
 @extends('layouts.app')
-@section('title', $branch->exists ? 'تعديل فرع '.$branch->name : 'إضافة فرع')
+@section('title', $branch->exists ? __('تعديل فرع ').$branch->name : __('إضافة فرع'))
 @section('content')
 <form method="post" action="{{ $branch->exists ? route('branches.update', $branch) : route('branches.store') }}" class="card p-6 max-w-3xl grid sm:grid-cols-2 gap-5">
     @csrf @if ($branch->exists) @method('put') @endif
@@ -12,7 +12,7 @@
     <x-input name="phone" label="الهاتف" type="tel" :value="$branch->phone" dir="ltr" />
     <x-input name="address" label="العنوان" :value="$branch->address" />
     <div class="sm:col-span-2"><x-check name="is_active" label="الفرع نشط" :checked="$errors->any() ? old('is_active') : $branch->is_active" /></div>
-    <div class="sm:col-span-2 flex gap-3"><button class="btn">حفظ الفرع</button><a class="btn-quiet" href="{{ route('branches.index') }}">إلغاء</a></div>
+    <div class="sm:col-span-2 flex gap-3"><button class="btn">{{ __('حفظ الفرع') }}</button><a class="btn-quiet" href="{{ route('branches.index') }}">{{ __('إلغاء') }}</a></div>
 </form>
 <script>
     const defaults = @json($countries->mapWithKeys(fn ($c) => [$c->code => [$c->currency_code, (float) $c->default_tax_rate]]));
