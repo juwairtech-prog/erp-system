@@ -63,7 +63,11 @@ class Updates
 
     public function busy(): bool
     {
-        return file_exists(config('erp.update_dir').'/request') || ($this->status()['state'] ?? null) === 'running';
+        $dir = config('erp.update_dir');
+        clearstatcache();
+
+        // حالة «يعمل» أقدم من ساعة تعني أن الخادم انقطع أثناءه
+        return file_exists("$dir/request") || (($this->status()['state'] ?? null) === 'running' && filemtime("$dir/status.json") > time() - 3600);
     }
 
     /** @return array{state?: string, version?: string, at?: string, step?: string} يكتبها برنامج الخادم */

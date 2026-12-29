@@ -443,7 +443,7 @@ class PlatformTest extends TestCase
         unlink("$dir/request");
         foreach (['done', 'rolled_back', 'stopped', 'running'] as $state) {
             file_put_contents("$dir/status.json", json_encode(['state' => $state, 'version' => '99.1.0', 'step' => 'x']));
-            $this->get('updates')->assertOk()->assertSee('99.1.0');
+            $this->get('updates')->assertOk()->assertSee($state === 'running' ? 'التحديث يعمل الآن' : '99.1.0');
         }
         \Illuminate\Support\Facades\File::deleteDirectory($dir);
     }
