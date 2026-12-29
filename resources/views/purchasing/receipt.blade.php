@@ -7,15 +7,15 @@
     <div><dt class="text-sm text-muted">{{ __('المستودع') }}</dt><dd class="font-semibold">{{ $doc->branch->name }} - {{ __($doc->warehouse->name) }}</dd></div>
     <div><dt class="text-sm text-muted">{{ __('التاريخ') }}</dt><dd class="font-semibold"><bdi dir="ltr" class="num">{{ $doc->date->format('Y-m-d') }}</bdi></dd></div>
     <div><dt class="text-sm text-muted">{{ __('المستخدم') }}</dt><dd class="font-semibold">{{ $doc->user->name }}</dd></div>
-    @if ($doc->order)<div><dt class="text-sm text-muted">{{ __('أمر الشراء') }}</dt><dd class="font-semibold"><a class="link num whitespace-nowrap" href="{{ route('purchase-orders.show', $doc->order) }}"><bdi dir="ltr">{{ $doc->order->number }}</bdi></a></dd></div>@endif
+    @if ($doc->order && auth()->user()->can('purchases.view'))<div><dt class="text-sm text-muted">{{ __('أمر الشراء') }}</dt><dd class="font-semibold"><a class="link num whitespace-nowrap" href="{{ route('purchase-orders.show', $doc->order) }}"><bdi dir="ltr">{{ $doc->order->number }}</bdi></a></dd></div>@endif
     @if ($doc->entry && auth()->user()->can('journal.view'))<div><dt class="text-sm text-muted">{{ __('القيد') }}</dt><dd class="font-semibold"><a class="link num whitespace-nowrap" href="{{ route('journal.show', $doc->entry) }}"><bdi dir="ltr">{{ $doc->entry->number }}</bdi></a></dd></div>@endif
     @if ($doc->notes)<div class="col-span-2"><dt class="text-sm text-muted">{{ __('ملاحظات') }}</dt><dd>{{ $doc->notes }}</dd></div>@endif
 </dl>
-<div class="card overflow-x-auto"><table class="table"><thead><tr><th>{{ __('الرمز') }}</th><th>{{ __('الصنف') }}</th><th>{{ __('الكمية') }}</th><th>{{ __('المفوتر') }}</th><th>{{ __('القيمة') }}</th></tr></thead><tbody>
-@foreach ($doc->lines as $l)<tr><td><bdi>{{ $l->item->code }}</bdi></td><td>{{ $l->item->name }}</td><td class="whitespace-nowrap"><span class="num">@qty($l->quantity)</span> {{ __($l->item->unit->name) }}</td><td class="num">@qty($l->invoiced_quantity)</td><td class="num">@money($l->value)</td></tr>@endforeach
-</tbody><tfoot><tr class="font-bold bg-canvas"><td colspan="4">{{ __('الإجمالي') }}</td><td class="num whitespace-nowrap">@money($doc->value) {{ $doc->branch->currency_code }}</td></tr></tfoot></table></div>
+<div class="card overflow-x-auto"><table class="table"><thead><tr><th>{{ __('الرمز') }}</th><th>{{ __('الصنف') }}</th><th>{{ __('الكمية') }}</th><th>{{ __('المفوتر') }}</th>@can('purchases.view')<th>{{ __('القيمة') }}</th>@endcan</tr></thead><tbody>
+@foreach ($doc->lines as $l)<tr><td><bdi>{{ $l->item->code }}</bdi></td><td>{{ $l->item->name }}</td><td class="whitespace-nowrap"><span class="num">@qty($l->quantity)</span> {{ __($l->item->unit->name) }}</td><td class="num">@qty($l->invoiced_quantity)</td>@can('purchases.view')<td class="num">@money($l->value)</td>@endcan</tr>@endforeach
+</tbody>@can('purchases.view')<tfoot><tr class="font-bold bg-canvas"><td colspan="4">{{ __('الإجمالي') }}</td><td class="num whitespace-nowrap">@money($doc->value) {{ $doc->branch->currency_code }}</td></tr></tfoot>@endcan</table></div>
 
-@if ($doc->costs->isNotEmpty())
+@if ($doc->costs->isNotEmpty() && auth()->user()->can('purchases.view'))
 <section class="card overflow-x-auto mt-6"><h2 class="px-4 pt-4 pb-2">{{ __('مصاريف الشراء الموزعة') }}</h2><table class="table"><thead><tr><th>{{ __('الرقم') }}</th><th>{{ __('التاريخ') }}</th><th>{{ __('البيان') }}</th><th>{{ __('الجهة') }}</th><th>{{ __('المبلغ') }}</th><th>{{ __('الضريبة') }}</th></tr></thead><tbody>
 @foreach ($doc->costs as $c)<tr><td class="num whitespace-nowrap"><bdi dir="ltr">{{ $c->number }}</bdi></td><td class="whitespace-nowrap"><bdi dir="ltr" class="num">{{ $c->date->format('Y-m-d') }}</bdi></td><td>{{ $c->description }}</td><td>{{ $c->supplier?->name ?? __($c->account->name) }}</td><td class="num"><bdi dir="ltr">@money($c->amount)</bdi></td><td class="num"><bdi dir="ltr">@money($c->tax)</bdi></td></tr>@endforeach
 </tbody></table></section>

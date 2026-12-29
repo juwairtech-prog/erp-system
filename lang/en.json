@@ -1065,5 +1065,10 @@
  "الأصناف والعملاء والموردون وأرصدتهم الافتتاحية.": "Items, customers, suppliers and their opening balances.",
  "تنزيل نسخة كاملة من بيانات النظام.": "Download a full copy of the system data.",
  "من فعل ماذا ومتى.": "Who did what, and when.",
- "رصيد الفرع: ": "Branch stock: "
+ "رصيد الفرع: ": "Branch stock: ",
+ "المدير العام": "General manager",
+ "موظف مبيعات": "Salesperson",
+ "موظف مشتريات": "Purchasing officer",
+ "أمين مستودع": "Storekeeper",
+ "محاسب": "Accountant"
 }

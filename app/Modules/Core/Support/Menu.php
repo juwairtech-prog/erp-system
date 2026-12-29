@@ -25,7 +25,7 @@ class Menu
             __('المبيعات') => [
                 ['sales-invoices.index', __('فواتير البيع'), 'sales.view', 'sales-invoices.*'],
                 ['sales-orders.index', __('العروض والطلبات'), 'sales.view', 'sales-orders.*'],
-                ['deliveries.index', __('تسليم البضاعة'), 'sales.view', 'deliveries.*'],
+                ['deliveries.index', __('تسليم البضاعة'), 'deliveries.see', 'deliveries.*'],
                 ['sales-returns.index', __('مرتجعات البيع'), 'sales.view', 'sales-returns.*'],
                 ['collections.index', __('سندات القبض'), 'collections.manage', 'collections.*'],
                 ['customers.index', __('العملاء'), 'customers.view', 'customers.*'],
@@ -34,7 +34,7 @@ class Menu
             __('المشتريات') => [
                 ['purchase-invoices.index', __('فواتير الشراء'), 'purchases.view', 'purchase-invoices.*'],
                 ['purchase-orders.index', __('أوامر الشراء'), 'purchases.view', 'purchase-orders.*'],
-                ['receipts.index', __('استلام البضاعة'), 'purchases.view', 'receipts.*'],
+                ['receipts.index', __('استلام البضاعة'), 'receipts.see', 'receipts.*'],
                 ['purchase-returns.index', __('مرتجعات الشراء'), 'purchases.view', 'purchase-returns.*'],
                 ['payments.index', __('سندات الصرف'), 'payments.manage', 'payments.*'],
                 ['suppliers.index', __('الموردون'), 'suppliers.view', 'suppliers.*'],

@@ -14,6 +14,6 @@
     @foreach ($order->lines as $l)@php($left = round($l->quantity - $l->received_quantity, 3))@if ($left > 0)
         <tr><td><bdi>{{ $l->item->code }}</bdi></td><td>{{ $l->item->name }}</td><td class="whitespace-nowrap"><span class="num">@qty($left)</span> {{ __($l->item->unit->name) }}</td><td><input class="field num w-28!" name="quantity[{{ $l->id }}]" value="{{ old('quantity.'.$l->id, $left) }}" inputmode="decimal" dir="ltr" aria-label="{{ $l->item->code }}"></td></tr>@endif @endforeach
     </tbody></table></div>
-    <div class="mt-5 flex gap-3"><button class="btn">{{ __('تسجيل الاستلام') }}</button><a class="btn-quiet" href="{{ route('purchase-orders.show', $order) }}">{{ __('إلغاء') }}</a></div>
+    <div class="mt-5 flex gap-3"><button class="btn">{{ __('تسجيل الاستلام') }}</button><a class="btn-quiet" href="{{ route('receipts.index') }}">{{ __('إلغاء') }}</a></div>
 </form>
 @endsection

@@ -7,7 +7,7 @@
     <div><dt class="text-sm text-muted">{{ __('المستودع') }}</dt><dd class="font-semibold">{{ $doc->branch->name }} - {{ __($doc->warehouse->name) }}</dd></div>
     <div><dt class="text-sm text-muted">{{ __('التاريخ') }}</dt><dd class="font-semibold"><bdi dir="ltr" class="num">{{ $doc->date->format('Y-m-d') }}</bdi></dd></div>
     <div><dt class="text-sm text-muted">{{ __('المستخدم') }}</dt><dd class="font-semibold">{{ $doc->user->name }}</dd></div>
-    @if ($doc->order)<div><dt class="text-sm text-muted">{{ __('طلب البيع') }}</dt><dd class="font-semibold"><a class="link num whitespace-nowrap" href="{{ route('sales-orders.show', $doc->order) }}"><bdi dir="ltr">{{ $doc->order->number }}</bdi></a></dd></div>@endif
+    @if ($doc->order && auth()->user()->can('sales.view'))<div><dt class="text-sm text-muted">{{ __('طلب البيع') }}</dt><dd class="font-semibold"><a class="link num whitespace-nowrap" href="{{ route('sales-orders.show', $doc->order) }}"><bdi dir="ltr">{{ $doc->order->number }}</bdi></a></dd></div>@endif
     @if ($doc->entry && auth()->user()->can('journal.view'))<div><dt class="text-sm text-muted">{{ __('القيد') }}</dt><dd class="font-semibold"><a class="link num whitespace-nowrap" href="{{ route('journal.show', $doc->entry) }}"><bdi dir="ltr">{{ $doc->entry->number }}</bdi></a></dd></div>@endif
     @if ($doc->notes)<div class="col-span-2"><dt class="text-sm text-muted">{{ __('ملاحظات') }}</dt><dd>{{ $doc->notes }}</dd></div>@endif
 </dl>

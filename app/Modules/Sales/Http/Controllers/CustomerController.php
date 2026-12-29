@@ -64,6 +64,10 @@ class CustomerController
 
     private function save(Request $request, Customer $customer)
     {
+        // فئة السعر وحد الائتمان قرار من يملك صلاحية الائتمان، لا البائع
+        if (! $request->user()->can('sales.credit')) {
+            $request->merge(['price_type' => $customer->price_type ?? 'retail', 'credit_limit' => $customer->credit_limit, 'credit_currency' => $customer->credit_currency]);
+        }
         $data = $request->validate([
             'name' => ['required', 'string', 'max:150', Rule::unique('customers')->ignore($customer)],
             'phone' => ['nullable', 'string', 'max:30'], 'tax_number' => ['nullable', 'string', 'max:30'], 'address' => ['nullable', 'string', 'max:255'],

@@ -9,6 +9,7 @@ use App\Modules\Core\Models\Role;
 use App\Modules\Core\Models\Setting;
 use App\Modules\Core\Models\User;
 use App\Modules\Core\Services\AuditLogger;
+use App\Modules\Core\Support\DefaultRoles;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -60,7 +61,7 @@ class SetupController
 
             $admin = (new Role)->forceFill(['name' => 'مدير النظام', 'is_system' => true]);
             $admin->save();
-            Role::create(['name' => 'مدير فرع'])->syncPermissions(['branches.view', 'users.view', 'audit.view']);
+            DefaultRoles::install();
 
             $user = User::create([
                 'name' => $data['name'], 'username' => $data['username'], 'password' => $data['password'],

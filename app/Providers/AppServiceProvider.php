@@ -40,6 +40,10 @@ class AppServiceProvider extends ServiceProvider
             Gate::define($permission, fn (User $user) => $user->hasPermission($permission));
         }
 
+        // أمين المستودع يفتح الاستلام والتسليم دون فواتيرهما وأسعارهما
+        Gate::define('receipts.see', fn (User $user) => $user->hasPermission('purchases.view') || $user->hasPermission('purchases.receive'));
+        Gate::define('deliveries.see', fn (User $user) => $user->hasPermission('sales.view') || $user->hasPermission('sales.deliver'));
+
         // لكل فرع جديد مستودع جاهز ونسبة ضريبة أولى
         Branch::created(function (Branch $branch) {
             Warehouse::create(['branch_id' => $branch->id, 'name' => 'المستودع الرئيسي', 'is_active' => true]);

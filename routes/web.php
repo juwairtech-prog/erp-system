@@ -103,12 +103,12 @@ Route::middleware(['auth', 'account'])->group(function () {
     Route::resource('purchase-orders', OrderController::class)->only(['create', 'store', 'edit', 'update'])->middleware('can:purchases.order');
     Route::post('purchase-orders/{purchase_order}/status', [OrderController::class, 'status'])->middleware('can:purchases.approve')->name('purchase-orders.status');
     Route::resource('receipts', ReceiptController::class)->only(['create', 'store'])->middleware('can:purchases.receive');
+    Route::resource('receipts', ReceiptController::class)->only(['index', 'show'])->middleware('can:receipts.see');
     Route::post('receipts/{receipt}/costs', [ReceiptController::class, 'cost'])->middleware('can:purchases.invoice')->name('receipts.cost');
     Route::resource('purchase-invoices', InvoiceController::class)->only(['create', 'store'])->middleware('can:purchases.invoice');
     Route::resource('purchase-returns', ReturnController::class)->only(['create', 'store'])->middleware('can:purchases.return');
     Route::middleware('can:purchases.view')->group(function () {
         Route::resource('purchase-orders', OrderController::class)->only(['index', 'show']);
-        Route::resource('receipts', ReceiptController::class)->only(['index', 'show']);
         Route::resource('purchase-invoices', InvoiceController::class)->only(['index', 'show']);
         Route::resource('purchase-returns', ReturnController::class)->only(['index', 'show']);
     });
@@ -128,11 +128,11 @@ Route::middleware(['auth', 'account'])->group(function () {
     Route::resource('sales-orders', SalesOrderController::class)->only(['create', 'store', 'edit', 'update'])->middleware('can:sales.order');
     Route::post('sales-orders/{sales_order}/status', [SalesOrderController::class, 'status'])->middleware('can:sales.approve')->name('sales-orders.status');
     Route::resource('deliveries', DeliveryController::class)->only(['create', 'store'])->middleware('can:sales.deliver');
+    Route::resource('deliveries', DeliveryController::class)->only(['index', 'show'])->middleware('can:deliveries.see');
     Route::resource('sales-invoices', SalesInvoiceController::class)->only(['create', 'store'])->middleware('can:sales.invoice');
     Route::resource('sales-returns', SalesReturnController::class)->only(['create', 'store'])->middleware('can:sales.return');
     Route::middleware('can:sales.view')->group(function () {
         Route::resource('sales-orders', SalesOrderController::class)->only(['index', 'show']);
-        Route::resource('deliveries', DeliveryController::class)->only(['index', 'show']);
         Route::resource('sales-invoices', SalesInvoiceController::class)->only(['index', 'show']);
         Route::resource('sales-returns', SalesReturnController::class)->only(['index', 'show']);
     });
