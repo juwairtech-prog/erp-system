@@ -11,7 +11,7 @@
             <td style="padding-inline-start: {{ 1 + $depth * 1.5 }}rem" class="{{ $a->is_group ? 'font-bold text-ink' : '' }}">
                 @if (! $a->is_group && auth()->user()->can('reports.view'))<a class="link" href="{{ route('reports.statement', ['account_id' => $a->id]) }}">{{ __($a->name) }}</a>@else{{ __($a->name) }}@endif</td>
             <td>{{ __(App\Modules\Accounting\Models\Account::TYPES[$a->type]) }}</td><td><x-status :active="$a->is_active" /></td>
-            <td class="whitespace-nowrap">@can('accounts.manage')<a class="link" href="{{ route('accounts.edit', $a) }}">{{ __('تعديل') }}<span class="sr-only"> {{ $a->name }}</span></a>@if ($a->is_group) <a class="link ms-3" href="{{ route('accounts.create', ['parent' => $a->id]) }}">{{ __('إضافة تحته') }}</a>@endif @endcan</td></tr>
+            <td class="whitespace-nowrap">@can('accounts.manage')<a class="link" href="{{ route('accounts.edit', $a) }}">{{ __('تعديل') }}<span class="sr-only"> {{ __($a->name) }}</span></a>@if ($a->is_group) <a class="link ms-3" href="{{ route('accounts.create', ['parent' => $a->id]) }}">{{ __('إضافة تحته') }}</a>@endif @endcan</td></tr>
     @endforeach
     </tbody>
 </table></div>

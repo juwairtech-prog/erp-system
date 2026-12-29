@@ -43,8 +43,8 @@
     .nav-title { @apply px-4 pt-4 pb-1 text-sm text-slate-300; }
     /* شاشات اللابتوب القصيرة: القائمة كلها ظاهرة دون تمرير */
     @media (min-width: 48rem) and (max-height: 56rem) {
-        #sidebar .nav { padding-block: 0.15rem; font-size: 0.875rem; }
-        #sidebar .nav-title { padding-block: 0.4rem 0; font-size: 0.75rem; }
+        #sidebar .nav { padding-block: 0.1rem; font-size: 0.875rem; }
+        #sidebar .nav-title { padding-block: 0.3rem 0; font-size: 0.75rem; }
     }
     .num { @apply tabular-nums; unicode-bidi: isolate; }
 }

@@ -6,7 +6,7 @@
         <tr>
             <td class="num whitespace-nowrap"><bdi dir="ltr">{{ $log->created_at->format('Y-m-d H:i') }}</bdi></td>
             <td>{{ $log->user?->name ?? __('النظام') }}</td>
-            <td>{{ __($labels['actions'][$log->action] ?? $log->action) }} @if ($log->subject_type && ! in_array($log->action, ['login', 'logout'])){{ __($labels['subjects'][$log->subject_type] ?? $log->subject_type) }}: {{ $log->subject_label }}@endif</td>
+            <td>{{ __($labels['actions'][$log->action] ?? $log->action) }} @if ($log->subject_type && ! in_array($log->action, ['login', 'logout'])){{ __($labels['subjects'][$log->subject_type] ?? $log->subject_type) }}: {{ __((string) $log->subject_label) }}@endif</td>
             <td>{{ $log->branch?->name ?? __('عام') }}</td>
             @if ($details)
                 <td class="text-sm">
