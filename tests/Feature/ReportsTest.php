@@ -190,7 +190,7 @@ class ReportsTest extends TestCase
         $this->entry($this->jeddah, '2026-05-01', 'cash', 'sales', '500');
         $this->entry($this->aden, '2026-05-01', 'cash', 'sales', '40000');
         $this->entry($this->jeddah, '2026-05-01', 'cash', 'vat_output', '75');
-        $pages = ['/', 'income-statement', 'balance-sheet', 'aging/customers', 'aging/suppliers', 'tax-report?from=2026-01-01', 'backup', 'import', 'reports', 'manage'];
+        $pages = ['/', 'income-statement', 'balance-sheet', 'aging/customers', 'aging/suppliers', 'tax-report?from=2026-01-01', 'backup', 'import'];
         $this->post('current-branch', ['branch_id' => $this->jeddah->id]);
         foreach (['ar', 'en'] as $locale) {
             $this->post('locale', ['locale' => $locale]);
@@ -212,7 +212,6 @@ class ReportsTest extends TestCase
         $this->get('income-statement?view=all')->assertOk()->assertSee('500.00')->assertDontSee('40,000')->assertDontSee('عدن');
         $this->get('backup')->assertForbidden();
         $this->get('import')->assertForbidden();
-        $this->get('manage')->assertForbidden();
-        $this->get('reports')->assertOk()->assertDontSee('أرباح المبيعات');
+        $this->get('/')->assertOk()->assertSee('قائمة الدخل')->assertDontSee('أرباح المبيعات');
     }
 }

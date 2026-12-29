@@ -2,6 +2,7 @@
 
 use App\Modules\Core\Http\Middleware\EnsureAccountReady;
 use App\Modules\Core\Http\Middleware\SetLocale;
+use App\Modules\Platform\Http\Middleware\ResolveCompany;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -20,10 +21,12 @@ return Application::configure(basePath: dirname(__DIR__))
         }
         // يُحدَّد الفرع قبل جلب أي سجل من الرابط، وإلا فُتح سجل فرع آخر.
         $middleware->prependToPriorityList(before: SubstituteBindings::class, prepend: EnsureAccountReady::class);
-        $middleware->web(append: [SetLocale::class]);
+        // الشركة أولًا: قبل التحقق من المستخدم وقبل أي سجل
+        $middleware->web(append: [ResolveCompany::class, SetLocale::class]);
+        $middleware->prependToPriorityList(before: \Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests::class, prepend: ResolveCompany::class);
         $middleware->alias(['account' => EnsureAccountReady::class]);
-        $middleware->redirectGuestsTo(fn () => route('login'));
-        $middleware->redirectUsersTo(fn () => route('home'));
+        $middleware->redirectGuestsTo(fn ($request) => route($request->is('platform', 'platform/*') ? 'platform.login' : 'login'));
+        $middleware->redirectUsersTo(fn ($request) => route($request->is('platform/*') ? 'platform.home' : 'home'));
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         //

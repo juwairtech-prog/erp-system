@@ -18,12 +18,15 @@ class DefaultRoles
             // كل الصلاحيات عدا إدارة الدخول والنسخة الاحتياطية الكاملة
             'المدير العام' => ['discount' => 100, 'permissions' => array_values(array_diff(Role::allPermissions(), ['users.manage', 'roles.manage', 'backup.manage']))],
             'مدير فرع' => ['discount' => 15, 'permissions' => [...$sales, ...$purchases, ...$store, 'sales.approve', 'sales.return', 'sales.credit', 'sales.profit', 'prices.manage', 'purchases.approve', 'payments.manage',
-                'items.manage', 'inventory.cost', 'stock.adjust', 'stock.count_post', 'journal.view', 'reports.view', 'reports.financial', 'branches.view', 'users.view', 'audit.view']],
+                'items.manage', 'inventory.cost', 'stock.adjust', 'stock.count_post', 'journal.view', 'reports.view', 'reports.financial', 'branches.view', 'users.view', 'audit.view', 'hr.view', 'hr.attendance', 'hr.leaves']],
             'موظف مبيعات' => ['discount' => 5, 'permissions' => [...$sales, 'inventory.view']],
             'موظف مشتريات' => ['discount' => 0, 'permissions' => [...$purchases, 'inventory.view', 'items.manage']],
             'أمين مستودع' => ['discount' => 0, 'permissions' => $store],
             'محاسب' => ['discount' => 0, 'permissions' => ['accounts.view', 'journal.view', 'journal.create', 'journal.post', 'rates.manage', 'taxes.manage', 'periods.manage', 'reports.view', 'reports.financial',
-                'payments.manage', 'collections.manage', 'customers.view', 'suppliers.view', 'sales.view', 'sales.profit', 'purchases.view', 'purchases.invoice', 'inventory.view', 'inventory.cost']],
+                'payments.manage', 'collections.manage', 'customers.view', 'suppliers.view', 'sales.view', 'sales.profit', 'purchases.view', 'purchases.invoice', 'inventory.view', 'inventory.cost',
+                'hr.view', 'hr.advances', 'hr.payroll', 'hr.payroll_post']],
+            // يعد المسير، ويصرفه المحاسب
+            'موظف موارد بشرية' => ['discount' => 0, 'permissions' => ['hr.view', 'hr.manage', 'hr.attendance', 'hr.leaves', 'hr.payroll']],
         ];
     }
 

@@ -16,7 +16,7 @@
             <summary class="btn-quiet list-none">{{ __('القائمة') }}</summary>
             <nav class="fixed inset-x-0 top-0 bottom-0 z-30 bg-ink p-4 overflow-y-auto" aria-label="{{ __('القائمة الرئيسية') }}">
                 <button type="button" class="mb-2 min-h-11 px-4 text-white font-semibold cursor-pointer" onclick="this.closest('details').open = false">{{ __('إغلاق القائمة') }}</button>
-                @include('partials.nav')
+                @include('partials.nav', ['menu' => 'menu-mobile'])
             </nav>
         </details>
         <form method="post" action="{{ route('branches.switch') }}" class="flex items-center gap-2">
@@ -42,6 +42,10 @@
             <h1>@yield('title')</h1>
             @yield('actions')
         </div>
+        @php($subscription = app(App\Modules\Platform\Services\Tenancy::class)->company())
+        @if (auth()->user()->role->is_system && $subscription?->daysLeft() !== null && $subscription->daysLeft() <= 14)
+        <p class="mb-5 rounded-md border border-amber-300 bg-amber-50 px-4 py-3 text-amber-900 print:hidden">{{ $subscription->state() === 'grace' ? __('انتهى اشتراككم. سيتوقف النظام بعد :v1 يوم إن لم يُجدد.', ['v1' => $subscription->graceLeft() + 1]) : __('ينتهي اشتراككم في :v1. جددوه ليستمر العمل دون توقف.', ['v1' => $subscription->ends_on->format('Y-m-d')]) }} {{ DB::connection('platform')->table('platform_settings')->where('key', 'support')->value('value') }}</p>
+        @endif
         @include('partials.errors')
         @yield('content')
     </main>

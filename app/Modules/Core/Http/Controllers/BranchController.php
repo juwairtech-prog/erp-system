@@ -5,6 +5,7 @@ namespace App\Modules\Core\Http\Controllers;
 use App\Modules\Core\Models\Branch;
 use App\Modules\Core\Models\Country;
 use App\Modules\Core\Models\Currency;
+use App\Modules\Platform\Services\Tenancy;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -31,7 +32,9 @@ class BranchController
 
     public function store(Request $request)
     {
-        $branch = Branch::create($this->validated($request));
+        $data = $this->validated($request);
+        app(Tenancy::class)->ensureRoom('max_branches', Branch::where('is_active', true)->count() + (int) $data['is_active']);
+        $branch = Branch::create($data);
 
         return redirect()->route('branches.index')->with('ok', __('أُضيف فرع :v1.', ['v1' => $branch->name]));
     }
@@ -55,6 +58,9 @@ class BranchController
             return back()->withErrors(['currency_code' => __('على هذا الفرع قيود، فلا يمكن تغيير رقمه أو عملته.')])->withInput();
         }
 
+        if ($data['is_active'] && ! $branch->is_active) {
+            app(Tenancy::class)->ensureRoom('max_branches', Branch::where('is_active', true)->count() + 1);
+        }
         $branch->update($data);
 
         return redirect()->route('branches.index')->with('ok', __('حُفظت بيانات فرع :v1.', ['v1' => $branch->name]));

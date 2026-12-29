@@ -38,13 +38,15 @@
     .table th { @apply text-start text-sm font-semibold text-muted px-4 py-3 border-b border-line whitespace-nowrap; }
     .table td { @apply px-4 py-3 border-b border-line/70 align-top; }
     .table tbody tr:last-child td { @apply border-b-0; }
-    .nav { @apply block px-4 py-2.5 rounded-md text-slate-200 hover:bg-ink-soft; }
-    .nav[aria-current="page"] { @apply bg-ink-soft text-white font-semibold; }
-    .nav-title { @apply px-4 pt-4 pb-1 text-sm text-slate-300; }
-    /* شاشات اللابتوب القصيرة: القائمة كلها ظاهرة دون تمرير */
+    .compact th, .compact td { @apply px-2; }
+    .nav-main { @apply flex w-full items-center justify-between gap-2 px-4 py-2.5 rounded-md text-slate-100 cursor-pointer list-none hover:bg-ink-soft; }
+    .nav-main::-webkit-details-marker { display: none; }
+    .nav { @apply block px-3 py-2 rounded-md text-slate-200 hover:bg-ink-soft; }
+    .nav[aria-current="page"], .nav-main[aria-current="page"] { @apply bg-ink-soft text-white font-semibold; }
+    /* شاشات اللابتوب القصيرة: القسم المفتوح مع بقية الأقسام ظاهرة دون تمرير */
     @media (min-width: 48rem) and (max-height: 56rem) {
-        #sidebar .nav { padding-block: 0; font-size: 0.8125rem; line-height: 1.36rem; }
-        #sidebar .nav-title { padding-block: 0.3rem 0; font-size: 0.75rem; }
+        #sidebar .nav-main { padding-block: 0.4rem; }
+        #sidebar .nav { padding-block: 0.25rem; font-size: 0.9375rem; }
     }
     .num { @apply tabular-nums; unicode-bidi: isolate; }
 }

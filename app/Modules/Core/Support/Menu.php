@@ -2,26 +2,16 @@
 
 namespace App\Modules\Core\Support;
 
+use App\Modules\Platform\Services\Tenancy;
 use Illuminate\Support\Facades\Auth;
 
-/**
- * القائمة الجانبية: الشاشات اليومية ظاهرة كلها دون طي أو تمرير.
- * التقارير والإعدادات تجتمع في صفحتين، حتى لا تطول القائمة عن شاشة اللابتوب.
- * كل رابط: [المسار، الاسم، الصلاحية، نمط المسارات التابعة، الوصف؟]
- */
+/** القائمة الجانبية: أقسام رئيسية تفتح شاشاتها. كل رابط: [المسار، الاسم، الصلاحية، نمط المسارات التابعة]. */
 class Menu
 {
-    public static function sidebar(): array
+    /** @return list<array{title: string, items: list<array>}> أقسام المستخدم الحالي فقط */
+    public static function groups(): array
     {
-        $hubs = [];
-        foreach (['reports' => __('التقارير'), 'settings' => __('الإعدادات')] as $hub => $label) {
-            if ($groups = self::hub($hub)) {
-                $hubs[] = ["hub.$hub", $label, null, ["hub.$hub", ...array_merge(...array_map(fn ($g) => array_column($g, 3), array_values($groups)))]];
-            }
-        }
-
-        return self::allowed([
-            '' => [['home', __('الرئيسية'), null, 'home']],
+        $groups = [
             __('المبيعات') => [
                 ['sales-invoices.index', __('فواتير البيع'), 'sales.view', 'sales-invoices.*'],
                 ['sales-orders.index', __('العروض والطلبات'), 'sales.view', 'sales-orders.*'],
@@ -45,51 +35,47 @@ class Menu
                 ['adjustments.index', __('إدخال وإخراج'), 'stock.adjust', 'adjustments.*'],
                 ['transfers.index', __('التحويلات'), 'stock.transfer', 'transfers.*'],
                 ['counts.index', __('الجرد'), 'stock.count', 'counts.*'],
+                ['warehouses.index', __('المستودعات'), 'warehouses.manage', 'warehouses.*'],
             ],
-            __('المحاسبة والإدارة') => [['journal.index', __('القيود اليومية'), 'journal.view', 'journal.*'], ...$hubs],
-        ]);
-    }
+            __('الموارد البشرية') => [
+                ['employees.index', __('الموظفون'), 'hr.view', 'employees.*'],
+                ['attendance.index', __('الحضور'), 'hr.attendance', 'attendance.*'],
+                ['leaves.index', __('الإجازات'), 'hr.leaves', 'leaves.*'],
+                ['advances.index', __('السلف'), 'hr.advances', 'advances.*'],
+                ['payrolls.index', __('الرواتب'), 'hr.payroll', 'payrolls.*'],
+            ],
+            __('المحاسبة') => [
+                ['journal.index', __('القيود اليومية'), 'journal.view', 'journal.*'],
+                ['accounts.index', __('دليل الحسابات'), 'accounts.view', 'accounts.*'],
+                ['taxes.index', __('نسب الضريبة'), 'taxes.manage', 'taxes.*'],
+                ['rates.index', __('أسعار الصرف'), 'rates.manage', 'rates.*'],
+                ['periods.index', __('إقفال الفترات'), 'periods.manage', 'periods.*'],
+            ],
+            __('التقارير') => [
+                ['reports.income', __('قائمة الدخل'), 'reports.financial', 'reports.income'],
+                ['reports.balance', __('المركز المالي'), 'reports.financial', 'reports.balance'],
+                ['reports.profit', __('أرباح المبيعات'), 'sales.profit', 'reports.profit'],
+                [['reports.aging', 'customers'], __('أعمار الديون'), 'reports.financial', 'reports.aging'],
+                ['reports.tax', __('تقرير الضريبة'), 'reports.financial', 'reports.tax'],
+                ['reports.trial-balance', __('ميزان المراجعة'), 'reports.view', 'reports.trial-balance'],
+                ['reports.statement', __('كشف حساب'), 'reports.view', 'reports.statement'],
+            ],
+            __('الإعدادات') => [
+                ['settings.edit', __('إعدادات الشركة'), 'settings.manage', 'settings.*'],
+                ['branches.index', __('الفروع'), 'branches.view', 'branches.*'],
+                ['users.index', __('المستخدمون'), 'users.view', 'users.*'],
+                ['roles.index', __('الأدوار والصلاحيات'), 'roles.manage', 'roles.*'],
+                ['import.show', __('استيراد من Excel'), 'import.manage', 'import.*'],
+                ['backup.show', __('النسخ الاحتياطي'), 'backup.manage', 'backup.*'],
+                ['audit.index', __('سجل العمليات'), 'audit.view', 'audit.*'],
+            ],
+        ];
+        $user = Auth::user();
+        // لوحة بيع النظام تظهر لمدير النظام في الشركة الأساسية وحده
+        if ($user->role->is_system && app(Tenancy::class)->company()?->isOwner()) {
+            $groups[__('الإعدادات')][] = ['platform.start', __('اشتراكات الشركات'), null, 'platform.start'];
+        }
 
-    /** صفحة تجمع روابطها مع وصف قصير لكل رابط. */
-    public static function hub(string $hub): array
-    {
-        return self::allowed($hub === 'reports' ? [
-            __('المبيعات والديون') => [
-                ['reports.profit', __('أرباح المبيعات'), 'sales.profit', 'reports.profit', __('الربح حسب الصنف أو العميل أو الفرع أو البائع.')],
-                [['reports.aging', 'customers'], __('أعمار ديون العملاء'), 'reports.financial', 'reports.aging', __('من تأخر في السداد، وكم يومًا.')],
-                [['reports.aging', 'suppliers'], __('أعمار مستحقات الموردين'), 'reports.financial', 'reports.aging', __('ما عليك للموردين ومتى يستحق.')],
-            ],
-            __('التقارير المالية') => [
-                ['reports.income', __('قائمة الدخل'), 'reports.financial', 'reports.income', __('الإيرادات والمصروفات وصافي الربح، بعمود لكل فرع.')],
-                ['reports.balance', __('المركز المالي'), 'reports.financial', 'reports.balance', __('الأصول والالتزامات وحقوق الملكية، لكل فرع أو مجمعة.')],
-                ['reports.tax', __('تقرير الضريبة'), 'reports.financial', 'reports.tax', __('ضريبة المبيعات والمشتريات والصافي المستحق.')],
-                ['reports.trial-balance', __('ميزان المراجعة'), 'reports.view', 'reports.trial-balance', __('أرصدة كل الحسابات وحركتها خلال مدة.')],
-                ['reports.statement', __('كشف حساب'), 'reports.view', 'reports.statement', __('حركة حساب واحد من دليل الحسابات.')],
-            ],
-        ] : [
-            __('الشركة والمستخدمون') => [
-                ['settings.edit', __('إعدادات الشركة'), 'settings.manage', 'settings.*', __('الاسم ونوع النشاط وعملة التقارير المجمعة.')],
-                ['branches.index', __('الفروع'), 'branches.view', 'branches.*', __('بيانات كل فرع وبلده وعملته.')],
-                ['warehouses.index', __('المستودعات'), 'warehouses.manage', 'warehouses.*', __('مستودعات كل فرع.')],
-                ['users.index', __('المستخدمون'), 'users.view', 'users.*', __('حسابات الدخول وفروع كل مستخدم.')],
-                ['roles.index', __('الأدوار والصلاحيات'), 'roles.manage', 'roles.*', __('ما يراه كل دور، وأقصى خصم له عند البيع.')],
-            ],
-            __('إعدادات المحاسبة') => [
-                ['taxes.index', __('نسب الضريبة'), 'taxes.manage', 'taxes.*', __('النسبة لكل فرع وتاريخ سريانها.')],
-                ['rates.index', __('أسعار الصرف'), 'rates.manage', 'rates.*', __('سعر كل عملة حسب الفرع والتاريخ.')],
-                ['accounts.index', __('دليل الحسابات'), 'accounts.view', 'accounts.*', __('شجرة الحسابات المشتركة بين الفروع.')],
-                ['periods.index', __('إقفال الفترات'), 'periods.manage', 'periods.*', __('منع التسجيل حتى تاريخ محدد في كل فرع.')],
-            ],
-            __('البيانات') => [
-                ['import.show', __('استيراد من Excel'), 'import.manage', 'import.*', __('الأصناف والعملاء والموردون وأرصدتهم الافتتاحية.')],
-                ['backup.show', __('النسخ الاحتياطي'), 'backup.manage', 'backup.*', __('تنزيل نسخة كاملة من بيانات النظام.')],
-                ['audit.index', __('سجل العمليات'), 'audit.view', 'audit.*', __('من فعل ماذا ومتى.')],
-            ],
-        ]);
-    }
-
-    private static function allowed(array $groups): array
-    {
-        return array_filter(array_map(fn ($items) => array_values(array_filter($items, fn ($i) => ! $i[2] || Auth::user()->can($i[2]))), $groups));
+        return array_filter(array_map(fn ($items) => array_values(array_filter($items, fn ($i) => ! $i[2] || $user->can($i[2]))), $groups));
     }
 }

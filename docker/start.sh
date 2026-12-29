@@ -8,7 +8,7 @@ if [ -z "$SETUP_KEY" ]; then
     export SETUP_KEY="$(derive erp-setup-key | tr -dc 'a-zA-Z0-9' | cut -c1-10)"
     echo "Setup key (first run only): $SETUP_KEY"
 fi
-php artisan migrate --force
+php artisan erp:migrate
 php artisan config:cache
 php artisan view:cache
 exec frankenphp php-server --listen ":${PORT:-8080}" --root public/

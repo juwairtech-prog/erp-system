@@ -190,15 +190,15 @@ class AccountingTest extends TestCase
     public function test_used_and_system_accounts_keep_their_place(): void
     {
         $parent = Account::firstWhere('code', '52');
-        $data = ['name' => 'قرطاسية', 'code' => '5210', 'parent_id' => $parent->id, 'is_active' => 1];
+        $data = ['name' => 'قرطاسية', 'code' => '5290', 'parent_id' => $parent->id, 'is_active' => 1];
         $this->post('accounts', $data)->assertSessionHasNoErrors();
         $this->post('accounts', $data)->assertSessionHasErrors('code');
-        $a = Account::firstWhere('code', '5210');
+        $a = Account::firstWhere('code', '5290');
         $this->assertSame('expense', $a->type);
         $this->post('journal', $this->entry([['account_id' => $a->id, 'debit' => '5'], ['account_id' => $this->id('cash'), 'credit' => '5']]));
         $this->put("accounts/{$a->id}", ['name' => 'قرطاسية ومطبوعات', 'code' => '1999', 'parent_id' => Account::firstWhere('code', '11')->id, 'is_group' => 1, 'is_active' => 1]);
         $a->refresh();
-        $this->assertSame(['قرطاسية ومطبوعات', '5210', 'expense', false], [$a->name, $a->code, $a->type, $a->is_group]);
+        $this->assertSame(['قرطاسية ومطبوعات', '5290', 'expense', false], [$a->name, $a->code, $a->type, $a->is_group]);
         $this->put('accounts/'.$this->id('cash'), ['name' => 'النقدية']);
         $this->assertTrue(Account::system('cash')->is_active);
         $this->put("accounts/{$parent->id}", ['name' => 'x', 'code' => '52', 'parent_id' => $parent->id, 'is_group' => 1, 'is_active' => 1])->assertSessionHasErrors('parent_id');

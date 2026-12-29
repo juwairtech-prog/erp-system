@@ -15,13 +15,20 @@ use App\Modules\Core\Http\Controllers\SettingController;
 use App\Modules\Core\Http\Controllers\SetupController;
 use App\Modules\Core\Http\Controllers\UserController;
 use App\Modules\Core\Http\Controllers\LocaleController;
-use App\Modules\Core\Support\Menu;
+use App\Modules\HR\Http\Controllers\AdvanceController;
+use App\Modules\HR\Http\Controllers\AttendanceController;
+use App\Modules\HR\Http\Controllers\EmployeeController;
+use App\Modules\HR\Http\Controllers\LeaveController;
+use App\Modules\HR\Http\Controllers\PayrollController;
 use App\Modules\Inventory\Http\Controllers\AdjustmentController;
 use App\Modules\Inventory\Http\Controllers\CountController;
 use App\Modules\Inventory\Http\Controllers\ItemController;
 use App\Modules\Inventory\Http\Controllers\StockController;
 use App\Modules\Inventory\Http\Controllers\TransferController;
 use App\Modules\Inventory\Http\Controllers\WarehouseController;
+use App\Modules\Platform\Http\Controllers\AccountController as PlatformAccountController;
+use App\Modules\Platform\Http\Controllers\CompanyController;
+use App\Modules\Platform\Http\Controllers\CompanyLinkController;
 use App\Modules\Purchasing\Http\Controllers\InvoiceController;
 use App\Modules\Purchasing\Http\Controllers\OrderController;
 use App\Modules\Purchasing\Http\Controllers\PaymentController;
@@ -42,6 +49,27 @@ use App\Modules\Sales\Http\Controllers\ReturnController as SalesReturnController
 use Illuminate\Support\Facades\Route;
 
 Route::post('locale', LocaleController::class)->name('locale');
+
+// دخول كل شركة من رابطها، ثم لوحة مزود النظام بحساب منفصل
+Route::get('company', [CompanyLinkController::class, 'select'])->name('company.select');
+Route::post('company', [CompanyLinkController::class, 'choose'])->middleware('throttle:15,1')->name('company.choose');
+Route::get('c/{code}', [CompanyLinkController::class, 'enter'])->middleware('throttle:30,1')->name('company.enter');
+Route::prefix('platform')->name('platform.')->group(function () {
+    Route::middleware('guest:platform')->group(function () {
+        Route::get('login', [PlatformAccountController::class, 'show'])->name('login');
+        Route::post('login', [PlatformAccountController::class, 'login'])->middleware('throttle:login');
+    });
+    Route::middleware('auth:platform')->group(function () {
+        Route::get('/', [CompanyController::class, 'index'])->name('home');
+        Route::post('logout', [PlatformAccountController::class, 'logout'])->name('logout');
+        Route::put('support', [PlatformAccountController::class, 'support'])->name('support');
+        Route::resource('companies', CompanyController::class)->only(['create', 'store', 'show', 'edit', 'update']);
+        foreach (['renew', 'suspend', 'resume', 'password'] as $action) {
+            Route::post("companies/{company}/$action", [CompanyController::class, $action])->name("companies.$action");
+        }
+    });
+});
+
 Route::get('setup', [SetupController::class, 'show'])->name('setup');
 Route::post('setup', [SetupController::class, 'store'])->middleware('throttle:10,1');
 
@@ -56,13 +84,8 @@ Route::middleware(['auth', 'account'])->group(function () {
     Route::put('password', [AuthController::class, 'updatePassword'])->middleware('throttle:10,1')->name('password.update');
 
     Route::get('/', HomeController::class)->name('home');
-    foreach (['reports' => 'reports', 'settings' => 'manage'] as $hub => $path) {
-        Route::get($path, function () use ($hub) {
-            abort_unless((bool) $groups = Menu::hub($hub), 403);
-
-            return view('hub', ['title' => $hub === 'reports' ? __('التقارير') : __('الإعدادات'), 'groups' => $groups]);
-        })->name("hub.$hub");
-    }
+    Route::get('subscriptions', [PlatformAccountController::class, 'start'])->name('platform.start');
+    Route::post('subscriptions', [PlatformAccountController::class, 'save'])->middleware('throttle:10,1');
     Route::post('current-branch', [BranchController::class, 'switch'])->name('branches.switch');
 
     Route::get('branches', [BranchController::class, 'index'])->middleware('can:branches.view')->name('branches.index');
@@ -143,6 +166,26 @@ Route::middleware(['auth', 'account'])->group(function () {
         }
     });
     Route::get('profit', ProfitController::class)->middleware('can:sales.profit')->name('reports.profit');
+    Route::resource('employees', EmployeeController::class)->only(['create', 'store', 'edit', 'update'])->middleware('can:hr.manage');
+    Route::resource('employees', EmployeeController::class)->only(['index', 'show'])->middleware('can:hr.view');
+    Route::resource('attendance', AttendanceController::class)->only(['index', 'store'])->middleware('can:hr.attendance');
+    Route::middleware('can:hr.leaves')->group(function () {
+        Route::resource('leaves', LeaveController::class)->only(['index', 'store']);
+        Route::post('leaves/{leave}/decide', [LeaveController::class, 'decide'])->name('leaves.decide');
+    });
+    Route::middleware('can:hr.advances')->group(function () {
+        Route::resource('advances', AdvanceController::class)->only(['index', 'store', 'show']);
+        Route::post('advances/{advance}/repay', [AdvanceController::class, 'repay'])->name('advances.repay');
+        Route::post('advances/{advance}/cancel', [AdvanceController::class, 'cancel'])->name('advances.cancel');
+    });
+    Route::middleware('can:hr.payroll')->group(function () {
+        Route::resource('payrolls', PayrollController::class)->only(['index', 'store', 'show', 'update', 'destroy']);
+        Route::post('payrolls/{payroll}/refresh', [PayrollController::class, 'refresh'])->name('payrolls.refresh');
+        Route::get('payslips/{line}', [PayrollController::class, 'slip'])->name('payrolls.slip');
+        foreach (['post', 'pay', 'undo'] as $action) {
+            Route::post("payrolls/{payroll}/$action", [PayrollController::class, $action])->middleware('can:hr.payroll_post')->name("payrolls.$action");
+        }
+    });
     Route::resource('taxes', TaxController::class)->only(['index', 'store', 'destroy'])->middleware('can:taxes.manage');
 
     Route::get('accounts', [AccountController::class, 'index'])->middleware('can:accounts.view')->name('accounts.index');

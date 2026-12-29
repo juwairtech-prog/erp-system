@@ -6,6 +6,7 @@ use App\Modules\Core\Models\Branch;
 use App\Modules\Core\Models\Role;
 use App\Modules\Core\Models\User;
 use App\Modules\Core\Services\AuditLogger;
+use App\Modules\Platform\Services\Tenancy;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -88,6 +89,7 @@ class UserController
                 AuditLogger::log('password_reset', $user);
             }
             $user->save();
+            app(Tenancy::class)->ensureRoom('max_users', User::where('is_active', true)->count());
             $user->branches()->sync($branchIds);
             $after = $user->branches()->orderBy('number')->pluck('name')->all();
             if ($before !== $after) {

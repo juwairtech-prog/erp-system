@@ -1,0 +1,1 @@
+<span class="font-semibold {{ ['active' => 'text-teal-800', 'grace' => 'text-amber-800'][$company->state()] ?? 'text-red-700' }}">{{ __(App\Modules\Platform\Models\Company::STATES[$company->state()]) }}</span>

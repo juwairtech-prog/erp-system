@@ -7,7 +7,9 @@ use App\Modules\Core\Models\Branch;
 use App\Modules\Core\Models\Role;
 use App\Modules\Core\Models\User;
 use App\Modules\Core\Support\CurrentBranch;
+use App\Modules\HR\Models\Employee;
 use App\Modules\Inventory\Models\Warehouse;
+use App\Modules\Platform\Services\Tenancy;
 use App\Modules\Purchasing\Models\Supplier;
 use App\Modules\Sales\Models\Customer;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -26,8 +28,13 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->scoped(CurrentBranch::class);
+        $this->app->scoped(Tenancy::class);
         // يقلل تعارض الأقفال عند حفظ مستخدمين كثيرين في اللحظة نفسها.
         config(['database.connections.mysql.isolation_level' => 'READ COMMITTED']);
+        // الجلسات والذاكرة المؤقتة في القاعدة الأساسية دائمًا، لأنها تُقرأ قبل معرفة الشركة
+        config(['session.connection' => 'mysql', 'cache.stores.database.connection' => 'mysql', 'cache.stores.database.lock_connection' => 'mysql']);
+        $main = config('database.connections.mysql');
+        config(['database.connections.platform' => ['database' => $main['database'].'_platform'] + $main]);
     }
 
     public function boot(): void
@@ -49,7 +56,7 @@ class AppServiceProvider extends ServiceProvider
             Warehouse::create(['branch_id' => $branch->id, 'name' => 'المستودع الرئيسي', 'is_active' => true]);
             TaxRate::create(['branch_id' => $branch->id, 'rate' => $branch->tax_rate, 'effective_date' => '2000-01-01']);
         });
-        Relation::morphMap(['supplier' => Supplier::class, 'customer' => Customer::class]);
+        Relation::morphMap(['supplier' => Supplier::class, 'customer' => Customer::class, 'employee' => Employee::class]);
 
         Blade::directive('money', fn ($e) => "<?php echo number_format((float) ($e), 2); ?>");
         Blade::directive('qty', fn ($e) => "<?php echo rtrim(rtrim(number_format((float) ($e), 3), '0'), '.'); ?>");

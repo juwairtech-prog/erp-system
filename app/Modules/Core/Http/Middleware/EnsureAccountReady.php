@@ -18,6 +18,7 @@ class EnsureAccountReady
 
         if (! $user->is_active) {
             Auth::logout();
+            // يبقى الجهاز على شركته بعد الخروج
             $request->session()->invalidate();
             $request->session()->regenerateToken();
 

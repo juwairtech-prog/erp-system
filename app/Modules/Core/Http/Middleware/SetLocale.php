@@ -10,7 +10,7 @@ class SetLocale
 {
     public function handle(Request $request, Closure $next)
     {
-        app()->setLocale($request->user()?->locale ?? $request->session()->get('locale', 'ar'));
+        app()->setLocale(($request->is('platform', 'platform/*', 'company', 'c/*') ? null : $request->user()?->locale) ?? $request->session()->get('locale', 'ar'));
 
         return $next($request);
     }

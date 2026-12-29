@@ -2,17 +2,13 @@
 
 namespace App\Modules\Core\Http\Controllers;
 
-use App\Modules\Core\Models\Branch;
 use App\Modules\Core\Models\Country;
 use App\Modules\Core\Models\Currency;
-use App\Modules\Core\Models\Role;
-use App\Modules\Core\Models\Setting;
 use App\Modules\Core\Models\User;
 use App\Modules\Core\Services\AuditLogger;
-use App\Modules\Core\Support\DefaultRoles;
+use App\Modules\Core\Services\InitialSetup;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
 
@@ -28,7 +24,7 @@ class SetupController
         return view('auth.setup', ['countries' => Country::all(), 'currencies' => Currency::all(), 'needsKey' => ! app()->isLocal()]);
     }
 
-    public function store(Request $request)
+    public function store(Request $request, InitialSetup $setup)
     {
         abort_if(User::query()->exists(), 404);
 
@@ -48,29 +44,7 @@ class SetupController
             return back()->withErrors(['setup_key' => __('مفتاح الإعداد غير صحيح.')])->withInput($request->except('password', 'password_confirmation', 'setup_key'));
         }
 
-        $user = DB::transaction(function () use ($data) {
-            foreach (['company_name', 'business_type', 'reporting_currency'] as $key) {
-                Setting::put($key, $data[$key]);
-            }
-
-            $country = Country::findOrFail($data['country_code']);
-            $branch = Branch::create([
-                'number' => 1, 'name' => $data['branch_name'], 'country_code' => $country->code,
-                'currency_code' => $country->currency_code, 'tax_rate' => $country->default_tax_rate, 'is_active' => true,
-            ]);
-
-            $admin = (new Role)->forceFill(['name' => 'مدير النظام', 'is_system' => true]);
-            $admin->save();
-            DefaultRoles::install();
-
-            $user = User::create([
-                'name' => $data['name'], 'username' => $data['username'], 'password' => $data['password'],
-                'role_id' => $admin->id, 'all_branches' => true, 'is_active' => true, 'must_change_password' => false,
-            ]);
-            $user->branches()->sync([$branch->id]);
-
-            return $user;
-        });
+        $user = $setup->run($data);
 
         Auth::login($user);
         $request->session()->regenerate();

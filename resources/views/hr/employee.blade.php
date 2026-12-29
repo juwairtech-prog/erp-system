@@ -1,0 +1,24 @@
+@extends('layouts.app')
+@section('title', $employee->name)
+@section('actions')@can('hr.manage')<a class="btn-quiet" href="{{ route('employees.edit', $employee) }}">{{ __('تعديل') }}</a>@endcan @endsection
+@section('content')
+<dl class="mb-6 grid grid-cols-2 md:grid-cols-4 gap-x-6 gap-y-4">
+    <div><dt class="text-sm text-muted">{{ __('الرقم الوظيفي') }}</dt><dd class="font-semibold">{{ $employee->number }}</dd></div>
+    <div><dt class="text-sm text-muted">{{ __('الفرع') }}</dt><dd class="font-semibold">{{ $employee->branch->name }}</dd></div>
+    @if ($employee->job_title)<div><dt class="text-sm text-muted">{{ __('المسمى الوظيفي') }}</dt><dd class="font-semibold">{{ $employee->job_title }}</dd></div>@endif
+    @if ($employee->department)<div><dt class="text-sm text-muted">{{ __('القسم') }}</dt><dd class="font-semibold">{{ $employee->department }}</dd></div>@endif
+    <div><dt class="text-sm text-muted">{{ __('تاريخ التعيين') }}</dt><dd class="font-semibold"><bdi dir="ltr" class="num">{{ $employee->hired_on->format('Y-m-d') }}</bdi></dd></div>
+    @if ($employee->left_on)<div><dt class="text-sm text-muted">{{ __('آخر يوم عمل') }}</dt><dd class="font-semibold"><bdi dir="ltr" class="num">{{ $employee->left_on->format('Y-m-d') }}</bdi></dd></div>@endif
+    @if ($employee->phone)<div><dt class="text-sm text-muted">{{ __('الهاتف') }}</dt><dd class="font-semibold"><bdi dir="ltr">{{ $employee->phone }}</bdi></dd></div>@endif
+    @if ($employee->nationality)<div><dt class="text-sm text-muted">{{ __('الجنسية') }}</dt><dd class="font-semibold">{{ $employee->nationality }}</dd></div>@endif
+    @if ($employee->id_number && auth()->user()->can('hr.manage'))<div><dt class="text-sm text-muted">{{ __('رقم الهوية أو الإقامة') }}</dt><dd class="font-semibold"><bdi dir="ltr">{{ $employee->id_number }}</bdi></dd></div>@endif
+    <div><dt class="text-sm text-muted">{{ __('رصيد الإجازة السنوية') }}</dt><dd class="font-semibold"><bdi dir="ltr" class="num">{{ $employee->leaveBalance() }}</bdi> {{ __('يوم') }}</dd></div>
+    @can('hr.payroll')<div><dt class="text-sm text-muted">{{ __('الراتب الشهري') }}</dt><dd class="font-semibold"><span class="num">@money($employee->salary()) {{ $employee->branch->currency_code }}</span></dd></div>@endcan
+    @if ($employee->notes)<div class="col-span-2"><dt class="text-sm text-muted">{{ __('ملاحظات') }}</dt><dd>{{ $employee->notes }}</dd></div>@endif
+</dl>
+<div class="grid lg:grid-cols-2 gap-6 items-start">
+@if ($leaves->isNotEmpty())<section class="card overflow-x-auto"><h2 class="px-4 pt-4 pb-2">{{ __('الإجازات') }}</h2><table class="table"><tbody>@foreach ($leaves as $l)<tr><td>{{ __(App\Modules\HR\Models\Leave::TYPES[$l->type]) }}</td><td class="whitespace-nowrap"><bdi dir="ltr" class="num">{{ $l->from_date->format('Y-m-d') }}</bdi> {{ __('إلى') }} <bdi dir="ltr" class="num">{{ $l->to_date->format('Y-m-d') }}</bdi></td><td class="num">{{ $l->days }}</td><td>{{ __(App\Modules\HR\Models\Leave::STATUSES[$l->status]) }}</td></tr>@endforeach</tbody></table></section>@endif
+@if ($advances->isNotEmpty() && (auth()->user()->can('hr.advances') || auth()->user()->can('hr.payroll')))<section class="card overflow-x-auto"><h2 class="px-4 pt-4 pb-2">{{ __('السلف') }}</h2><table class="table"><thead><tr><th>{{ __('الرقم') }}</th><th>{{ __('التاريخ') }}</th><th>{{ __('المبلغ') }}</th><th>{{ __('المتبقي') }}</th></tr></thead><tbody>@foreach ($advances as $a)<tr><td><bdi dir="ltr" class="num">{{ $a->number }}</bdi></td><td><bdi dir="ltr" class="num">{{ $a->date->format('Y-m-d') }}</bdi></td><td class="num">@money($a->amount)</td><td class="num font-semibold">@money($a->left())</td></tr>@endforeach</tbody></table></section>@endif
+@if ($slips?->isNotEmpty())<section class="card overflow-x-auto"><h2 class="px-4 pt-4 pb-2">{{ __('الرواتب') }}</h2><table class="table"><tbody>@foreach ($slips as $s)<tr><td><a class="link" href="{{ route('payrolls.slip', $s) }}"><bdi dir="ltr" class="num">{{ $s->payroll->month->format('Y-m') }}</bdi></a></td><td class="num font-semibold">@money($s->net)</td><td>{{ __(App\Modules\HR\Models\Payroll::STATUSES[$s->payroll->status]) }}</td></tr>@endforeach</tbody></table></section>@endif
+</div>
+@endsection

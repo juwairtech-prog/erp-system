@@ -17,7 +17,9 @@ class Backup
     /** يكتب الملف المضغوط. لقطة واحدة ثابتة، فلا تختلط بعمليات تجري أثناء النسخ. */
     public function write(string $path): void
     {
-        config(['database.connections.backup' => ['options' => (config('database.connections.mysql.options') ?? []) + [PDO::MYSQL_ATTR_USE_BUFFERED_QUERY => false]] + config('database.connections.mysql')]);
+        // قاعدة الشركة الحالية وحدها
+        $source = DB::getDefaultConnection();
+        config(['database.connections.backup' => ['options' => (config("database.connections.$source.options") ?? []) + [PDO::MYSQL_ATTR_USE_BUFFERED_QUERY => false]] + config("database.connections.$source")]);
         $pdo = DB::connection('backup')->getPdo();
         $out = gzopen($path, 'wb6') ?: throw new RuntimeException('Cannot write backup');
         try {
