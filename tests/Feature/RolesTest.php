@@ -55,7 +55,7 @@ class RolesTest extends TestCase
         $manager = Role::where('name', 'مدير فرع')->sole();
         $manager->syncPermissions(['branches.view', 'users.view', 'audit.view']);
         DefaultRoles::install();
-        $this->assertSame(9, Role::count());
+        $this->assertSame(10, Role::count());
         $this->assertSame(['journal.view'], $role->fresh()->permissions());
         $this->assertContains('sales.approve', $manager->fresh()->permissions());
     }

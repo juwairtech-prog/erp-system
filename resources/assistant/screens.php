@@ -50,6 +50,17 @@ return [
         [null, ['اكتب العنوان والموضوع والرسالة ثم أرسل.', 'Enter the address, subject and message, then send.']],
         ['settings.manage', ['إن لم يعمل الإرسال فراجع الإعدادات ← التكاملات.', 'If sending fails, check Settings → Integrations.']],
     ]],
+    'dashboards.owner' => [['لوحة المالك', 'Owner dashboard'], ['رأس المال من أول يوم، وما أضفته وسحبته، والأرباح، وقيمة الشركة الدفترية اليوم.', 'Capital from day one, what you added and drew, profit, and the book value today.'], [
+        [null, ['جدول «كيف وصلت الشركة إلى قيمتها» يبدأ برأس المال وينتهي بقيمة اليوم.', 'The table “How the company reached its value” starts with capital and ends with today’s value.']],
+        ['journal.post', ['سجل إضافة رأس مال أو مسحوباتك من أسفل الصفحة، فيُنشأ القيد تلقائيًا.', 'Record added capital or your drawings at the bottom of the page, and the entry is created for you.']],
+        [null, ['اختر فرعًا من أعلى الصفحة لترى قيمته وحده.', 'Choose a branch at the top to see its value alone.']],
+    ]],
+    'dashboards.show' => [['لوحة المتابعة', 'Dashboard'], ['أهم أرقام القسم في مدة تختارها، للفرع المحدد أو لكل الفروع.', 'Key figures of the department for a period you choose, for one branch or all.'], [
+        [null, ['غيّر المدة من أعلى الصفحة. المقارنة تكون بالمدة السابقة التي لها الطول نفسه.', 'Change the period at the top. Comparisons use the previous period of the same length.']],
+        [null, ['مرر المؤشر على العمود أو المسه لترى رقمه، أو افتح «الأرقام في جدول».', 'Hover or touch a column to see its number, or open “Numbers in a table”.']],
+        ['sales.profit', ['في لوحة المبيعات ترى الربح أيضًا.', 'The sales dashboard also shows you profit.']],
+        ['inventory.cost', ['في لوحة المخزون ترى القيمة بالتكلفة أيضًا.', 'The inventory dashboard also shows you value at cost.']],
+    ]],
     // المبيعات
     'sales-invoices.*' => [['فواتير البيع', 'Sales invoices'], ['الفاتورة المرحّلة تُخرج البضاعة وتسجل القيد، ولا تُعدل بعد ذلك.', 'A posted invoice moves stock out and records the entry, and is not edited afterwards.'], [
         [null, ['ابحث عن فاتورة، أو افتحها لتطبعها وترى ما سُدد منها.', 'Search for an invoice, or open it to print it and see what was paid.']],

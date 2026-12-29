@@ -1,0 +1,4 @@
+{{-- قائمة مرتبة، وطول الشريط من أكبر قيمة --}}
+@props(['title', 'rows', 'format' => 'money'])
+@php($max = max(0.01, ...array_map(fn ($r) => abs($r['value']), $rows ?: [['value' => 0]])))
+<section class="card p-5"><h2 class="mb-3">{{ __($title) }}</h2>@if (! $rows)<p class="text-muted">{{ __('لا يوجد شيء في هذه المدة.') }}</p>@else<ul class="space-y-3">@foreach ($rows as $r)<li><div class="flex items-baseline justify-between gap-4"><span class="min-w-0 break-words">{{ $r['label'] }}</span><bdi dir="ltr" class="num font-semibold whitespace-nowrap {{ $r['value'] < 0 ? 'text-red-700' : '' }}">{{ $format === 'money' ? number_format($r['value'], 2) : rtrim(rtrim(number_format($r['value'], 3), '0'), '.') }}</bdi></div><div class="mt-1 h-2 rounded-sm bg-slate-100" aria-hidden="true"><div class="h-2 rounded-sm {{ $r['value'] < 0 ? 'chart-low' : 'chart-1' }}" style="width: {{ round(abs($r['value']) / $max * 100, 1) }}%"></div></div></li>@endforeach</ul>@endif</section>

@@ -122,7 +122,7 @@ class FinancialStatements
     }
 
     /** قيمة وحدة من عملة الفرع بعملة التجميع في يوم الإقفال. */
-    private function closing(Branch $branch, ?string $into, string $to): float
+    public function closing(Branch $branch, ?string $into, string $to): float
     {
         if ($into === null || $branch->currency_code === $into) {
             return 1.0;

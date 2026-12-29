@@ -91,6 +91,7 @@ return [
             'taxes.manage' => 'تعديل نسب الضريبة',
             'periods.manage' => 'إقفال الفترات وفتحها',
             'reports.view' => 'عرض ميزان المراجعة وكشف الحساب',
+            'reports.owner' => 'لوحة المالك: رأس المال والمسحوبات وقيمة الشركة',
             'reports.financial' => 'عرض القوائم المالية وأعمار الديون وتقرير الضريبة',
         ],
         'النظام' => [
@@ -101,7 +102,7 @@ return [
         ],
     ],
 
-    'company_wide' => ['import.manage', 'backup.manage', 'branches.manage', 'roles.manage', 'settings.manage', 'accounts.manage'],
+    'company_wide' => ['reports.owner', 'import.manage', 'backup.manage', 'branches.manage', 'roles.manage', 'settings.manage', 'accounts.manage'],
 
     'business_types' => [
         'auto_parts' => 'قطع غيار سيارات',

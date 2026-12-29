@@ -3,6 +3,7 @@
 namespace App\Modules\Core\Support;
 
 use App\Modules\Platform\Services\Tenancy;
+use App\Modules\Reports\Services\Dashboards;
 use Illuminate\Support\Facades\Auth;
 
 /** القائمة الجانبية: أقسام رئيسية تفتح شاشاتها. كل رابط: [المسار، الاسم، الصلاحية، نمط المسارات التابعة]. */
@@ -20,6 +21,10 @@ class Menu
                 ['assistant', __('المساعد'), null, 'assistant'],
                 ['letters.index', __('خطابات الشركة'), 'letters.manage', 'letters.*'],
                 ['emails.index', __('البريد الإلكتروني'), 'mail.send', 'emails.*'],
+            ],
+            __('لوحات المتابعة') => [
+                ['dashboards.owner', __('لوحة المالك'), 'reports.owner', 'dashboards.owner'],
+                ...array_map(fn ($k, $d) => [['dashboards.show', $k], __($d[1]), $d[0], 'dashboards.show'], array_keys(Dashboards::ALL), Dashboards::ALL),
             ],
             __('المبيعات') => [
                 ['sales-invoices.index', __('فواتير البيع'), 'sales.view', 'sales-invoices.*'],

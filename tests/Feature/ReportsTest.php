@@ -11,6 +11,7 @@ use App\Modules\Core\Models\User;
 use App\Modules\Inventory\Models\Item;
 use App\Modules\Purchasing\Models\Supplier;
 use App\Modules\Reports\Services\FinancialStatements;
+use App\Modules\Reports\Services\OwnerView;
 use App\Modules\Reports\Services\SheetReader;
 use App\Modules\Sales\Models\Customer;
 use App\Modules\Sales\Models\ItemPrice;
@@ -190,7 +191,7 @@ class ReportsTest extends TestCase
         $this->entry($this->jeddah, '2026-05-01', 'cash', 'sales', '500');
         $this->entry($this->aden, '2026-05-01', 'cash', 'sales', '40000');
         $this->entry($this->jeddah, '2026-05-01', 'cash', 'vat_output', '75');
-        $pages = ['/', 'income-statement', 'balance-sheet', 'aging/customers', 'aging/suppliers', 'tax-report?from=2026-01-01', 'backup', 'import'];
+        $pages = ['/', 'income-statement', 'balance-sheet', 'aging/customers', 'aging/suppliers', 'tax-report?from=2026-01-01', 'backup', 'import', 'dashboards/owner', 'dashboards/sales?period=year', 'dashboards/purchases', 'dashboards/inventory', 'dashboards/people', 'dashboards/finance?period=year', 'dashboards/finance?period=custom&from=2026-04-01&to=2026-05-02'];
         $this->post('current-branch', ['branch_id' => $this->jeddah->id]);
         foreach (['ar', 'en'] as $locale) {
             $this->post('locale', ['locale' => $locale]);
@@ -215,5 +216,48 @@ class ReportsTest extends TestCase
         $this->get('backup')->assertForbidden();
         $this->get('import')->assertForbidden();
         $this->get('/')->assertOk()->assertSee('قائمة الدخل')->assertDontSee('أرباح المبيعات');
+    }
+
+    public function test_owner_view_explains_the_book_value(): void
+    {
+        $this->rate('2026-01-01', '400');
+        $this->entry($this->jeddah, '2025-01-01', 'cash', '3101', '100000');
+        $this->entry($this->jeddah, '2025-06-01', 'cash', 'sales', '7000');
+        $move = fn ($kind, $amount, $b = null) => $this->post('dashboards/owner', ['kind' => $kind, 'branch_id' => ($b ?? $this->jeddah)->id, 'account_id' => Account::system('cash')->id, 'amount' => $amount, 'date' => '2026-03-01']);
+        $move('capital', '20000')->assertSessionHasNoErrors();
+        $move('drawing', '5000')->assertSessionHasNoErrors();
+        $move('deposit', '400000', $this->aden)->assertSessionHasNoErrors();
+        $move('drawing', '-1')->assertSessionHasErrors('amount');
+        // سحب سُجل خطأ ثم عُكس: لا يظهر سحبًا ولا إضافة
+        $move('drawing', '900')->assertSessionHasNoErrors();
+        $wrong = \App\Modules\Accounting\Models\JournalEntry::withoutGlobalScopes()->latest('id')->first();
+        $this->post("journal/{$wrong->id}/reverse", ['date' => '2026-03-02'])->assertSessionHasNoErrors();
+        $this->entry($this->dammam, '2026-05-01', 'cash', 'sales', '3000');
+        $this->entry($this->dammam, '2026-05-01', '5202', 'cash', '1200');
+        $this->entry($this->jeddah, '2026-05-01', '1201', '2201', '2500');
+        $o = app(OwnerView::class)->build(Branch::orderBy('number')->get(), 'SAR', '2026-12-20');
+        $this->assertEquals(['start' => 100000, 'opening' => 0, 'added' => 21000, 'drawn' => -5000, 'other' => 0, 'prior' => 7000, 'profit' => 1800, 'rounding' => 0], $o['parts']);
+        $this->assertEquals([124800, 2500, false], [$o['book'], $o['owed'], $o['unbalanced']]);
+        $this->assertEquals($o['book'], round(array_sum($o['wealth']) - $o['owed'], 2));
+        $this->assertEquals(1800, array_sum($o['months']['series'][0]['values']));
+        $this->get('dashboards/owner')->assertOk()->assertSee('124,800.00');
+
+        // المدير العام لا يراها ما لم تُمنح له، والمالك يراها ولا يسجل قيدًا
+        \App\Modules\Core\Support\DefaultRoles::install();
+        foreach (['المدير العام' => [403, 200], 'المالك' => [200, 200], 'موظف مبيعات' => [403, 403]] as $name => [$owner, $finance]) {
+            $u = User::create(['name' => $name, 'username' => 'u'.$owner.$finance.strlen($name), 'password' => 'secret123', 'role_id' => Role::where('name', $name)->value('id'), 'all_branches' => true, 'is_active' => true, 'must_change_password' => false]);
+            $this->actingAs($u->fresh());
+            $this->app->forgetScopedInstances();
+            $this->get('dashboards/owner')->assertStatus($owner);
+            $this->get('dashboards/finance')->assertStatus($finance);
+            $name === 'المالك' && $move('capital', '5')->assertForbidden();
+            // الربح لا يظهر لمن لا يملك صلاحيته
+            $name === 'موظف مبيعات' && $this->get('dashboards/sales')->assertOk()->assertDontSee('ربح المبيعات');
+        }
+    }
+
+    public function test_owner_page_opens_when_a_rate_is_missing(): void
+    {
+        $this->get('dashboards/owner')->assertOk()->assertSee('أدخل سعر صرف');
     }
 }

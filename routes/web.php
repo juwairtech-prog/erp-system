@@ -52,6 +52,7 @@ use App\Modules\Purchasing\Http\Controllers\ReceiptController;
 use App\Modules\Purchasing\Http\Controllers\ReturnController;
 use App\Modules\Purchasing\Http\Controllers\SupplierController;
 use App\Modules\Core\Http\Controllers\BackupController;
+use App\Modules\Reports\Http\Controllers\DashboardController;
 use App\Modules\Reports\Http\Controllers\ImportController;
 use App\Modules\Reports\Http\Controllers\StatementController;
 use App\Modules\Sales\Http\Controllers\CollectionController;
@@ -325,6 +326,12 @@ Route::middleware(['auth', 'account'])->group(function () {
         Route::get('trial-balance', [ReportController::class, 'trialBalance'])->name('reports.trial-balance');
         Route::get('statement', [ReportController::class, 'statement'])->name('reports.statement');
     });
+
+    Route::middleware('can:reports.owner')->group(function () {
+        Route::get('dashboards/owner', [DashboardController::class, 'owner'])->name('dashboards.owner');
+        Route::post('dashboards/owner', [DashboardController::class, 'move'])->middleware('can:journal.post')->name('dashboards.owner.move');
+    });
+    Route::get('dashboards/{section}', [DashboardController::class, 'show'])->whereIn('section', array_keys(\App\Modules\Reports\Services\Dashboards::ALL))->name('dashboards.show');
 
     Route::middleware('can:reports.financial')->group(function () {
         Route::get('income-statement', [StatementController::class, 'income'])->name('reports.income');

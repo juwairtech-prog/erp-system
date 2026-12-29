@@ -16,7 +16,9 @@ class DefaultRoles
 
         return [
             // كل الصلاحيات عدا إدارة الدخول والنسخة الاحتياطية الكاملة
-            'المدير العام' => ['discount' => 100, 'permissions' => array_values(array_diff(Role::allPermissions(), ['users.manage', 'roles.manage', 'backup.manage']))],
+            'المدير العام' => ['discount' => 100, 'permissions' => array_values(array_diff(Role::allPermissions(), ['users.manage', 'roles.manage', 'backup.manage', 'reports.owner']))],
+            // يرى كل شيء، ولا يغير المستندات
+            'المالك' => ['discount' => 0, 'permissions' => ['reports.owner', 'reports.financial', 'reports.view', 'sales.view', 'sales.profit', 'customers.view', 'purchases.view', 'suppliers.view', 'inventory.view', 'inventory.cost', 'hr.view', 'accounts.view', 'journal.view', 'branches.view', 'users.view', 'audit.view', 'messages.all']],
             'مدير فرع' => ['discount' => 15, 'permissions' => [...$sales, ...$purchases, ...$store, 'sales.approve', 'sales.return', 'sales.credit', 'sales.profit', 'prices.manage', 'purchases.approve', 'payments.manage',
                 'items.manage', 'inventory.cost', 'stock.adjust', 'stock.count_post', 'journal.view', 'reports.view', 'reports.financial', 'branches.view', 'users.view', 'audit.view', 'hr.view', 'hr.attendance', 'hr.leaves', 'letters.manage', 'messages.all']],
             'موظف مبيعات' => ['discount' => 5, 'permissions' => [...$sales, 'inventory.view']],
