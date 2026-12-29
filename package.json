@@ -1,0 +1,13 @@
+{
+    "private": true,
+    "scripts": {
+        "css": "tailwindcss -i resources/css/app.css -o public/css/app.css --minify",
+        "fonts": "mkdir -p public/fonts && for w in 400 600 700; do for s in arabic latin; do cp node_modules/@fontsource/ibm-plex-sans-arabic/files/ibm-plex-sans-arabic-$s-$w-normal.woff2 public/fonts/plex-$s-$w.woff2; done; done",
+        "build": "npm run fonts && npm run css"
+    },
+    "devDependencies": {
+        "@fontsource/ibm-plex-sans-arabic": "^5.0.0",
+        "@tailwindcss/cli": "^4.0.0",
+        "tailwindcss": "^4.0.0"
+    }
+}

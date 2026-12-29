@@ -1,0 +1,11 @@
+/vendor
+/node_modules
+/public/css
+/public/fonts
+/.env
+/bootstrap/cache/*.php
+/storage/logs
+/storage/framework
+/.phpunit.result.cache
+composer.build.*
+package-lock.json
