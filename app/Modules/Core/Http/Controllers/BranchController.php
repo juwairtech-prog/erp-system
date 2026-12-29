@@ -81,7 +81,7 @@ class BranchController
             'name' => ['required', 'string', 'max:100'],
             'country_code' => ['required', 'exists:countries,code'],
             'currency_code' => ['required', 'exists:currencies,code'],
-            'tax_rate' => ['required', 'numeric', 'between:0,100', 'decimal:0,2'],
+            'tax_rate' => [$branch ? 'exclude' : 'required', 'numeric', 'between:0,100', 'decimal:0,2'],
             'tax_number' => ['nullable', 'string', 'max:30'],
             'phone' => ['nullable', 'string', 'max:30'],
             'address' => ['nullable', 'string', 'max:255'],

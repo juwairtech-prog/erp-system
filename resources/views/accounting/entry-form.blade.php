@@ -23,7 +23,7 @@
 </form>
 <template id="row">
     <fieldset class="card p-4 grid grid-cols-2 md:grid-cols-[2fr_2fr_7rem_7rem_8rem_8rem_auto] gap-3 items-end">
-        <label class="col-span-2 md:col-span-1"><span class="text-sm text-muted">{{ __('الحساب') }}</span><select class="field" data-n="account_id"><option value="">{{ __('اختر الحساب') }}</option>@foreach ($accounts as $a)<option value="{{ $a->id }}">{{ $a->code }} - {{ __($a->name) }}</option>@endforeach</select></label>
+        <label class="col-span-2 md:col-span-1"><span class="text-sm text-muted">{{ __('الحساب') }}</span><select class="field" data-n="account_id"><option value="">{{ __('اختر الحساب') }}</option>@foreach ($accounts as $a)<option value="{{ $a->id }}">{{ $a->code }} - {{ __($a->name) }}</option>@endforeach</select><select class="field mt-2 hidden" data-n="party_id" aria-label="{{ __('المورد') }}"><option value="">{{ __('اختر المورد') }}</option>@foreach ($suppliers as $s)<option value="{{ $s->id }}">{{ $s->name }}</option>@endforeach</select></label>
         <label class="col-span-2 md:col-span-1"><span class="text-sm text-muted">{{ __('بيان السطر') }}</span><input class="field" data-n="description" maxlength="255"></label>
         <label><span class="text-sm text-muted">{{ __('العملة') }}</span><select class="field" data-n="currency_code">@foreach ($currencies as $c)<option value="{{ $c->code }}">{{ $c->code }}</option>@endforeach</select></label>
         <label><span class="text-sm text-muted">{{ __('السعر') }}</span><input class="field num" data-n="exchange_rate" inputmode="decimal" dir="ltr"></label>
@@ -63,6 +63,8 @@
             el.addEventListener('input', () => { if (el.inputMode === 'decimal') el.value = clean(el.value); });
             el.addEventListener('input', total);
         });
+        const account = get(row, 'account_id'), party = get(row, 'party_id'), sync = () => { const on = account.value === @json((string) $payable); party.classList.toggle('hidden', ! on); if (! on) party.value = ''; };
+        account.addEventListener('change', sync); sync();
         get(row, 'currency_code').addEventListener('change', () => { currency(row, true); total(); });
         ['debit', 'credit'].forEach((n, k, both) => get(row, n).addEventListener('input', e => { if (e.target.value) get(row, both[1 - k]).value = ''; total(); }));
         row.querySelector('[data-remove]').addEventListener('click', () => { row.remove(); total(); });

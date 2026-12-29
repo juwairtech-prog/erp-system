@@ -95,7 +95,7 @@ class Journal
             $reversal->lines()->createMany($entry->lines()->get()->map(fn ($l) => [
                 'branch_id' => $l->branch_id, 'account_id' => $l->account_id, 'description' => $l->description,
                 'currency_code' => $l->currency_code, 'exchange_rate' => $l->exchange_rate,
-                'foreign_debit' => $l->foreign_credit, 'foreign_credit' => $l->foreign_debit, 'debit' => $l->credit, 'credit' => $l->debit,
+                'foreign_debit' => $l->foreign_credit, 'foreign_credit' => $l->foreign_debit, 'debit' => $l->credit, 'credit' => $l->debit, 'party_type' => $l->party_type, 'party_id' => $l->party_id,
             ])->all());
             $reversal = $this->post($reversal, $user);
             AuditLogger::log('reversed', $entry, ['new' => ['reversal' => $reversal->number]], $entry->branch_id);
@@ -130,6 +130,7 @@ class Journal
             'branch_id' => $branch->id, 'account_id' => Account::postable()->findOrFail($line['account_id'])->id, 'description' => $line['description'] ?? null,
             'currency_code' => $currency, 'exchange_rate' => (string) $rate,
             'foreign_debit' => (string) $debit, 'foreign_credit' => (string) $credit, 'debit' => $base($debit), 'credit' => $base($credit),
+            'party_type' => $line['party_type'] ?? null, 'party_id' => $line['party_id'] ?? null,
         ];
     }
 

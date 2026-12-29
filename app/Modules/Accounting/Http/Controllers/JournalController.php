@@ -9,9 +9,11 @@ use App\Modules\Accounting\Services\Journal;
 use App\Modules\Core\Models\Branch;
 use App\Modules\Core\Models\Currency;
 use App\Modules\Core\Support\CurrentBranch;
+use App\Modules\Purchasing\Models\Supplier;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class JournalController
 {
@@ -50,7 +52,7 @@ class JournalController
 
     public function show(JournalEntry $entry)
     {
-        return view('accounting.entry', ['entry' => $entry->load('lines.account', 'branch.currency', 'creator', 'poster', 'reversalOf', 'reversedBy')]);
+        return view('accounting.entry', ['entry' => $entry->load('lines.account', 'lines.party', 'branch.currency', 'creator', 'poster', 'reversalOf', 'reversedBy')]);
     }
 
     public function edit(JournalEntry $entry)
@@ -102,9 +104,19 @@ class JournalController
             'lines.*.description' => ['nullable', 'string', 'max:255'],
             'lines.*.currency_code' => ['nullable', 'exists:currencies,code'],
             'lines.*.exchange_rate' => ['nullable', 'numeric', 'decimal:0,8', 'gt:0', 'max:999999999'],
+            'lines.*.party_id' => ['nullable', Rule::exists('suppliers', 'id')],
             'lines.*.debit' => $money,
             'lines.*.credit' => $money,
         ]);
+        $payable = Account::system('payable')->id;
+        foreach ($data['lines'] as $i => $line) {
+            $isSupplier = (int) $line['account_id'] === $payable;
+            if ($isSupplier && ! ($line['party_id'] ?? null)) {
+                throw ValidationException::withMessages(["lines.$i.party_id" => __('اختر المورد في كل سطر على حساب الموردين.')]);
+            }
+            $data['lines'][$i]['party_type'] = $isSupplier ? 'supplier' : null;
+            $data['lines'][$i]['party_id'] = $isSupplier ? $line['party_id'] : null;
+        }
         $post = $request->input('action') === 'post' && $request->user()->can('journal.post');
 
         // الحفظ والترحيل معًا: إن رُفض الترحيل لا تبقى مسودة مكررة.
@@ -124,9 +136,10 @@ class JournalController
 
         return view('accounting.entry-form', [
             'entry' => $entry, 'branch' => $branch->loadMissing('currency'), 'rates' => $rates, 'currencies' => Currency::all(),
+            'suppliers' => Supplier::orderBy('name')->get(['id', 'name']), 'payable' => Account::system('payable')->id,
             'accounts' => Account::manual()->orderBy('code')->get(['id', 'code', 'name']),
             'lines' => old('lines', $entry->exists ? $entry->lines->map(fn ($l) => [
-                'account_id' => $l->account_id, 'description' => $l->description, 'currency_code' => $l->currency_code, 'exchange_rate' => (float) $l->exchange_rate,
+                'account_id' => $l->account_id, 'party_id' => $l->party_id, 'description' => $l->description, 'currency_code' => $l->currency_code, 'exchange_rate' => (float) $l->exchange_rate,
                 'debit' => (float) $l->foreign_debit ? $l->foreign_debit : '', 'credit' => (float) $l->foreign_credit ? $l->foreign_credit : '',
             ])->all() : [[], []]),
         ]);

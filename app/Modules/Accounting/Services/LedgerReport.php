@@ -41,13 +41,14 @@ class LedgerReport
     }
 
     /** @return array{opening: float, rows: Collection} */
-    public function statement(Account $account, string $currency, string $from, string $to): array
+    public function statement(Account $account, string $currency, string $from, string $to, ?array $party = null): array
     {
-        $opening = (float) $this->lines($currency)->where('journal_lines.account_id', $account->id)->where('e.date', '<', $from)
+        $lines = fn () => $this->lines($currency)->when($party, fn ($q) => $q->where('party_type', $party[0])->where('party_id', $party[1]));
+        $opening = (float) $lines()->where('journal_lines.account_id', $account->id)->where('e.date', '<', $from)
             ->selectRaw('COALESCE(SUM(journal_lines.debit - journal_lines.credit), 0) as balance')->toBase()->value('balance');
 
         $balance = $opening;
-        $rows = $this->lines($currency)->where('journal_lines.account_id', $account->id)->whereBetween('e.date', [$from, $to])
+        $rows = $lines()->where('journal_lines.account_id', $account->id)->whereBetween('e.date', [$from, $to])
             ->orderBy('e.date')->orderBy('e.id')->orderBy('journal_lines.id')
             ->select('e.id as entry_id', 'e.number', 'e.date', 'e.description as entry_description', 'b.name as branch', 'journal_lines.*')
             ->toBase()->get()->each(function ($row) use (&$balance) {

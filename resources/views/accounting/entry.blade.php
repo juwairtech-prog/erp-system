@@ -26,7 +26,7 @@
     <thead><tr><th>{{ __('الحساب') }}</th><th>{{ __('البيان') }}</th>@if ($foreign)<th>{{ __('المبلغ الأصلي') }}</th><th>{{ __('السعر') }}</th>@endif<th>{{ __('مدين') }}</th><th>{{ __('دائن') }}</th></tr></thead>
     <tbody>
     @foreach ($entry->lines as $l)
-        <tr><td><span class="num">{{ $l->account->code }}</span> {{ __($l->account->name) }}</td><td>{{ $l->description }}</td>
+        <tr><td><span class="num">{{ $l->account->code }}</span> {{ __($l->account->name) }}@if ($l->party): {{ $l->party->name }}@endif</td><td>{{ $l->description }}</td>
         @if ($foreign)<td class="num whitespace-nowrap">{{ number_format((float) $l->foreign_debit + (float) $l->foreign_credit, 2) }} {{ $l->currency_code }}</td><td class="num">{{ (float) $l->exchange_rate }}</td>@endif
         <td class="num">{{ (float) $l->debit ? number_format((float) $l->debit, 2) : '' }}</td><td class="num">{{ (float) $l->credit ? number_format((float) $l->credit, 2) : '' }}</td></tr>
     @endforeach

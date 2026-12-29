@@ -5,6 +5,7 @@ use App\Modules\Accounting\Http\Controllers\JournalController;
 use App\Modules\Accounting\Http\Controllers\PeriodController;
 use App\Modules\Accounting\Http\Controllers\RateController;
 use App\Modules\Accounting\Http\Controllers\ReportController;
+use App\Modules\Accounting\Http\Controllers\TaxController;
 use App\Modules\Core\Http\Controllers\AuditLogController;
 use App\Modules\Core\Http\Controllers\AuthController;
 use App\Modules\Core\Http\Controllers\BranchController;
@@ -20,6 +21,12 @@ use App\Modules\Inventory\Http\Controllers\ItemController;
 use App\Modules\Inventory\Http\Controllers\StockController;
 use App\Modules\Inventory\Http\Controllers\TransferController;
 use App\Modules\Inventory\Http\Controllers\WarehouseController;
+use App\Modules\Purchasing\Http\Controllers\InvoiceController;
+use App\Modules\Purchasing\Http\Controllers\OrderController;
+use App\Modules\Purchasing\Http\Controllers\PaymentController;
+use App\Modules\Purchasing\Http\Controllers\ReceiptController;
+use App\Modules\Purchasing\Http\Controllers\ReturnController;
+use App\Modules\Purchasing\Http\Controllers\SupplierController;
 use Illuminate\Support\Facades\Route;
 
 Route::post('locale', LocaleController::class)->name('locale');
@@ -70,6 +77,27 @@ Route::middleware(['auth', 'account'])->group(function () {
         Route::post('counts/{count}/refresh', [CountController::class, 'refresh'])->name('counts.refresh');
         Route::post('counts/{count}/post', [CountController::class, 'post'])->middleware('can:stock.count_post')->name('counts.post');
     });
+
+    Route::resource('suppliers', SupplierController::class)->only(['create', 'store', 'edit', 'update'])->middleware('can:suppliers.manage');
+    Route::resource('suppliers', SupplierController::class)->only(['index', 'show'])->middleware('can:suppliers.view');
+    Route::resource('purchase-orders', OrderController::class)->only(['create', 'store', 'edit', 'update'])->middleware('can:purchases.order');
+    Route::post('purchase-orders/{purchase_order}/status', [OrderController::class, 'status'])->middleware('can:purchases.approve')->name('purchase-orders.status');
+    Route::resource('receipts', ReceiptController::class)->only(['create', 'store'])->middleware('can:purchases.receive');
+    Route::post('receipts/{receipt}/costs', [ReceiptController::class, 'cost'])->middleware('can:purchases.invoice')->name('receipts.cost');
+    Route::resource('purchase-invoices', InvoiceController::class)->only(['create', 'store'])->middleware('can:purchases.invoice');
+    Route::resource('purchase-returns', ReturnController::class)->only(['create', 'store'])->middleware('can:purchases.return');
+    Route::middleware('can:purchases.view')->group(function () {
+        Route::resource('purchase-orders', OrderController::class)->only(['index', 'show']);
+        Route::resource('receipts', ReceiptController::class)->only(['index', 'show']);
+        Route::resource('purchase-invoices', InvoiceController::class)->only(['index', 'show']);
+        Route::resource('purchase-returns', ReturnController::class)->only(['index', 'show']);
+    });
+    Route::middleware('can:payments.manage')->group(function () {
+        Route::resource('payments', PaymentController::class)->only(['index', 'create', 'store', 'show']);
+        Route::post('payments/{payment}/cancel', [PaymentController::class, 'cancel'])->name('payments.cancel');
+        Route::post('payments/{payment}/allocate', [PaymentController::class, 'allocate'])->name('payments.allocate');
+    });
+    Route::resource('taxes', TaxController::class)->only(['index', 'store', 'destroy'])->middleware('can:taxes.manage');
 
     Route::get('accounts', [AccountController::class, 'index'])->middleware('can:accounts.view')->name('accounts.index');
     Route::resource('accounts', AccountController::class)->only(['create', 'store', 'edit', 'update'])->middleware('can:accounts.manage');

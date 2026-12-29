@@ -14,11 +14,11 @@ class Item extends Model
 {
     use Auditable;
 
-    protected $fillable = ['code', 'name', 'barcode', 'brand', 'category_id', 'unit_id', 'reorder_level', 'notes', 'is_active'];
+    protected $fillable = ['code', 'name', 'barcode', 'brand', 'category_id', 'unit_id', 'reorder_level', 'notes', 'is_active', 'is_taxable'];
 
     protected function casts(): array
     {
-        return ['is_active' => 'boolean', 'reorder_level' => 'decimal:3'];
+        return ['is_active' => 'boolean', 'is_taxable' => 'boolean', 'reorder_level' => 'decimal:3'];
     }
 
     protected static function booted(): void

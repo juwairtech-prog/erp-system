@@ -38,7 +38,7 @@ class ItemController
         $items = Item::query()->with('unit')->where('is_active', true)->search($term)->orderByRaw('code_key = ? DESC', [Item::key($term)])->orderBy('code')->limit(15)->get();
         $stock = StockBalance::query()->where('warehouse_id', $request->integer('warehouse_id'))->whereIn('item_id', $items->modelKeys())->pluck('quantity', 'item_id');
 
-        return response()->json($items->map(fn ($i) => ['id' => $i->id, 'code' => $i->code, 'name' => $i->name, 'unit' => __($i->unit->name), 'stock' => (float) ($stock[$i->id] ?? 0)]));
+        return response()->json($items->map(fn ($i) => ['id' => $i->id, 'code' => $i->code, 'name' => $i->name, 'unit' => __($i->unit->name), 'taxable' => $i->is_taxable, 'stock' => (float) ($stock[$i->id] ?? 0)]));
     }
 
     public function show(Request $request, Item $item)
@@ -55,7 +55,7 @@ class ItemController
 
     public function create()
     {
-        return $this->form(new Item(['is_active' => true, 'reorder_level' => 0]));
+        return $this->form(new Item(['is_active' => true, 'is_taxable' => true, 'reorder_level' => 0]));
     }
 
     public function store(Request $request)
@@ -122,7 +122,7 @@ class ItemController
         DB::transaction(function () use ($request, $item, $data, $found) {
             $category = filled($data['category'] ?? null) ? ItemCategory::firstOrCreate(['name' => trim($data['category'])])->id : null;
             $item->fill(collect($data)->only(['code', 'name', 'barcode', 'brand', 'unit_id', 'notes'])->all() + [
-                'category_id' => $category, 'reorder_level' => $data['reorder_level'] ?? 0, 'is_active' => $request->boolean('is_active'),
+                'category_id' => $category, 'reorder_level' => $data['reorder_level'] ?? 0, 'is_active' => $request->boolean('is_active'), 'is_taxable' => $request->boolean('is_taxable'),
             ])->save();
 
             $item->numbers()->delete();

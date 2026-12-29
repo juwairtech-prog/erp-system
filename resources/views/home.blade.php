@@ -7,7 +7,7 @@
         <thead><tr><th>{{ __('الرقم') }}</th><th>{{ __('الفرع') }}</th><th>{{ __('البلد') }}</th><th>{{ __('العملة') }}</th><th>{{ __('الضريبة') }}</th></tr></thead>
         <tbody>
         @foreach ($branches as $b)
-            <tr><td class="num">{{ $b->number }}</td><td class="font-semibold">{{ $b->name }}</td><td>{{ __($b->country->name) }}</td><td>{{ __($b->currency->name) }}</td><td><bdi class="num">{{ (float) $b->tax_rate }}%</bdi></td></tr>
+            <tr><td class="num">{{ $b->number }}</td><td class="font-semibold">{{ $b->name }}</td><td>{{ __($b->country->name) }}</td><td>{{ __($b->currency->name) }}</td><td><bdi class="num">{{ $b->currentTax() }}%</bdi></td></tr>
         @endforeach
         </tbody>
     </table>

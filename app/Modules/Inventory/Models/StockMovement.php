@@ -13,7 +13,7 @@ class StockMovement extends Model
     use BranchScoped;
 
     public const UPDATED_AT = null;
-    public const TYPES = ['in' => 'إدخال', 'out' => 'إخراج', 'transfer_out' => 'تحويل صادر', 'transfer_in' => 'تحويل وارد', 'transfer_back' => 'إلغاء تحويل', 'count' => 'تسوية جرد'];
+    public const TYPES = ['in' => 'إدخال', 'out' => 'إخراج', 'transfer_out' => 'تحويل صادر', 'transfer_in' => 'تحويل وارد', 'transfer_back' => 'إلغاء تحويل', 'count' => 'تسوية جرد', 'purchase' => 'شراء', 'purchase_return' => 'مرتجع شراء', 'revalue' => 'تعديل تكلفة'];
 
     protected $guarded = [];
 

@@ -13,6 +13,7 @@
         <x-input name="reorder_level" label="حد الطلب" :value="(float) $item->reorder_level ?: null" inputmode="decimal" dir="ltr" hint="يظهر الصنف في قائمة النواقص عندما يصل رصيده إلى هذه الكمية." />
         <x-input name="notes" label="ملاحظات" :value="$item->notes" />
         <datalist id="categories">@foreach ($categories as $c)<option value="{{ $c->name }}"></option>@endforeach</datalist>
+        <x-check name="is_taxable" label="خاضع للضريبة" :checked="$errors->any() ? old('is_taxable') : $item->is_taxable" />
         <x-check name="is_active" label="الصنف نشط" :checked="$errors->any() ? old('is_active') : $item->is_active" />
     </div>
     @if ($parts)

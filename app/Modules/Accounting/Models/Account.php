@@ -44,6 +44,12 @@ class Account extends Model
         $q->postable()->where(fn ($w) => $w->whereNull('system_key')->orWhereNot('system_key', 'inventory'));
     }
 
+    /** حسابات النقد والبنوك التي يُدفع منها: أصول عادية ليست حسابات أطراف أو مخزون أو ضريبة. */
+    public function scopeCash(Builder $q): void
+    {
+        $q->manual()->where('type', 'asset')->where(fn ($w) => $w->whereNull('system_key')->orWhereIn('system_key', ['cash', 'bank']));
+    }
+
     /** يُفحص في كل الفروع، لا في الفرع الحالي وحده. */
     public function hasMovements(): bool
     {

@@ -189,8 +189,8 @@ class Stock
         });
     }
 
-    /** يقفل رصيد الصنف ثم يحدّثه ويسجل الحركة. يعيد قيمة الحركة موجبة دائمًا. */
-    private function move(User $user, Warehouse $warehouse, int $itemId, BigDecimal $quantity, ?BigDecimal $value, string $date, string $type, Model $doc): BigDecimal
+    /** يقفل رصيد الصنف ثم يحدّثه ويسجل الحركة. يُستدعى داخل معاملة المستند. يعيد قيمة الحركة موجبة دائمًا. */
+    public function move(User $user, Warehouse $warehouse, int $itemId, BigDecimal $quantity, ?BigDecimal $value, string $date, string $type, Model $doc): BigDecimal
     {
         $key = ['warehouse_id' => $warehouse->id, 'item_id' => $itemId];
         DB::table('stock_balances')->upsert($key + ['branch_id' => $warehouse->branch_id, 'quantity' => 0, 'value' => 0], array_keys($key), ['quantity' => DB::raw('quantity')]);
@@ -220,13 +220,44 @@ class Stock
         return $value;
     }
 
+    /**
+     * يعدّل قيمة المخزون دون كميته، مثل فرق سعر الفاتورة أو الشحن.
+     * ما بيع من الكمية قبل التعديل يذهب نصيبه إلى تكلفة المبيعات.
+     *
+     * @return array{BigDecimal, BigDecimal} [نصيب المخزون، نصيب تكلفة المبيعات]
+     */
+    public function revalue(User $user, Warehouse $warehouse, int $itemId, BigDecimal $quantity, BigDecimal $difference, string $date, Model $doc): array
+    {
+        if ($difference->isZero()) {
+            return [$difference, BigDecimal::zero()];
+        }
+        $key = ['warehouse_id' => $warehouse->id, 'item_id' => $itemId];
+        $row = DB::table('stock_balances')->where($key)->lockForUpdate()->first();
+        $onHand = BigDecimal::min($row->quantity ?? 0, $quantity);
+        $part = $difference->multipliedBy($onHand)->dividedBy($quantity, 2, RoundingMode::HalfUp);
+        if ($part->isNegative() && $part->abs()->isGreaterThan($row->value)) {
+            $part = BigDecimal::of($row->value)->negated();
+        }
+        if (! $part->isZero()) {
+            $value = BigDecimal::of($row->value)->plus($part);
+            DB::table('stock_balances')->where($key)->update(['value' => (string) $value]);
+            StockMovement::create($key + [
+                'branch_id' => $warehouse->branch_id, 'date' => $date, 'type' => 'revalue', 'quantity' => 0, 'value' => (string) $part,
+                'balance_quantity' => $row->quantity, 'balance_value' => (string) $value,
+                'document_type' => class_basename($doc), 'document_id' => $doc->id, 'document_number' => $doc->number, 'user_id' => $user->id,
+            ]);
+        }
+
+        return [$part, $difference->minus($part)];
+    }
+
     /** متوسط المستودع، وإن كان رصيده صفرًا فآخر تكلفة للصنف في الفرع. */
     private function unitCost(int $branchId, int $itemId, ?object $balance): ?BigDecimal
     {
         if ($balance && BigDecimal::of($balance->quantity)->isPositive()) {
             return BigDecimal::of($balance->value)->dividedBy($balance->quantity, 8, RoundingMode::HalfUp);
         }
-        $last = DB::table('stock_movements')->where('branch_id', $branchId)->where('item_id', $itemId)->where('value', '<>', 0)->orderByDesc('id')->first();
+        $last = DB::table('stock_movements')->where('branch_id', $branchId)->where('item_id', $itemId)->where('value', '<>', 0)->where('quantity', '<>', 0)->orderByDesc('id')->first();
 
         return $last ? BigDecimal::of($last->value)->dividedBy($last->quantity, 8, RoundingMode::HalfUp) : null;
     }

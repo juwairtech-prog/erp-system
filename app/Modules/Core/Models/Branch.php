@@ -2,6 +2,7 @@
 
 namespace App\Modules\Core\Models;
 
+use App\Modules\Accounting\Models\TaxRate;
 use App\Modules\Core\Support\Auditable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -25,6 +26,12 @@ class Branch extends Model
     public function currency(): BelongsTo
     {
         return $this->belongsTo(Currency::class, 'currency_code');
+    }
+
+    /** النسبة السارية اليوم. النسب وتواريخها في شاشة الضريبة. */
+    public function currentTax(): float
+    {
+        return (float) TaxRate::rateOn($this->id, now()->format('Y-m-d'));
     }
 
     public function auditBranchId(): ?int

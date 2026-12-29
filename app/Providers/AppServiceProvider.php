@@ -2,13 +2,16 @@
 
 namespace App\Providers;
 
+use App\Modules\Accounting\Models\TaxRate;
 use App\Modules\Core\Models\Branch;
 use App\Modules\Core\Models\Role;
 use App\Modules\Core\Models\User;
 use App\Modules\Core\Support\CurrentBranch;
 use App\Modules\Inventory\Models\Warehouse;
+use App\Modules\Purchasing\Models\Supplier;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\Paginator;
 use Illuminate\Support\Facades\Blade;
@@ -36,8 +39,12 @@ class AppServiceProvider extends ServiceProvider
             Gate::define($permission, fn (User $user) => $user->hasPermission($permission));
         }
 
-        // لكل فرع جديد مستودع جاهز
-        Branch::created(fn (Branch $branch) => Warehouse::create(['branch_id' => $branch->id, 'name' => 'المستودع الرئيسي', 'is_active' => true]));
+        // لكل فرع جديد مستودع جاهز ونسبة ضريبة أولى
+        Branch::created(function (Branch $branch) {
+            Warehouse::create(['branch_id' => $branch->id, 'name' => 'المستودع الرئيسي', 'is_active' => true]);
+            TaxRate::create(['branch_id' => $branch->id, 'rate' => $branch->tax_rate, 'effective_date' => '2000-01-01']);
+        });
+        Relation::morphMap(['supplier' => Supplier::class]);
 
         Blade::directive('money', fn ($e) => "<?php echo number_format((float) ($e), 2); ?>");
         Blade::directive('qty', fn ($e) => "<?php echo rtrim(rtrim(number_format((float) ($e), 3), '0'), '.'); ?>");

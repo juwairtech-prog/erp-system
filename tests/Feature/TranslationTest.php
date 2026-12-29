@@ -15,7 +15,7 @@ class TranslationTest extends TestCase
             foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($dir, \FilesystemIterator::SKIP_DOTS)) as $file) {
                 $code = file_get_contents($file);
                 preg_match_all("/__\\('((?:[^'\\\\]|\\\\.)*)'/u", $code, $a);
-                preg_match_all('/\s(?:label|hint)="([^"]*)"/u', $code, $b);
+                preg_match_all('/\s(?:label|hint)="((?!\{\{)[^"]*)"/u', $code, $b);
                 foreach ([...$a[1], ...$b[1]] as $text) {
                     $text = str_replace("\\'", "'", $text);
                     if (preg_match('/[\x{0621}-\x{064A}]/u', $text) && ! isset($known[$text])) {

@@ -60,6 +60,7 @@ class CoreTest extends TestCase
         DB::table('audit_logs')->delete();
         User::query()->toBase()->delete();
         DB::table('warehouses')->delete();
+        DB::table('tax_rates')->delete();
         Branch::query()->toBase()->delete();
         Role::query()->toBase()->delete();
 
@@ -207,10 +208,10 @@ class CoreTest extends TestCase
 
     public function test_audit_records_changes_without_passwords_and_is_append_only(): void
     {
-        $this->actingAs($this->admin)->put("branches/{$this->aden->id}", ['number' => 2, 'name' => 'عدن', 'country_code' => 'YE', 'currency_code' => 'YER', 'tax_rate' => '7.5', 'is_active' => 1]);
+        $this->actingAs($this->admin)->put("branches/{$this->aden->id}", ['number' => 2, 'name' => 'عدن', 'country_code' => 'YE', 'currency_code' => 'YER', 'phone' => '0777', 'is_active' => 1]);
         $log = AuditLog::where('action', 'updated')->sole();
-        $this->assertEquals(5, $log->changes['old']['tax_rate']);
-        $this->assertEquals(7.5, $log->changes['new']['tax_rate']);
+        $this->assertNull($log->changes['old']['phone']);
+        $this->assertSame('0777', $log->changes['new']['phone']);
         $this->assertSame($this->admin->id, $log->user_id);
 
         $this->put("users/{$this->admin->id}", ['name' => 'admin', 'username' => 'admin', 'role_id' => $this->admin->role_id, 'is_active' => 1, 'password' => 'another123'])->assertRedirect(route('users.index'));
