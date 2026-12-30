@@ -19,7 +19,7 @@ class Company extends Model
 
     protected function casts(): array
     {
-        return ['ends_on' => 'immutable_date:Y-m-d', 'suspended_at' => 'datetime', 'grace_days' => 'integer', 'is_ready' => 'boolean'];
+        return ['ends_on' => 'immutable_date:Y-m-d', 'suspended_at' => 'datetime', 'grace_days' => 'integer', 'is_ready' => 'boolean', 'design' => 'array'];
     }
 
     public function events(): HasMany

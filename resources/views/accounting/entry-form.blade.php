@@ -7,7 +7,7 @@
     <div class="card p-6 mb-5 grid sm:grid-cols-[12rem_1fr] gap-5">
         <x-input name="date" label="التاريخ" type="date" :value="$entry->date?->format('Y-m-d')" required />
         <x-input name="description" label="البيان" :value="$entry->description" required maxlength="255" />
-        <p class="sm:col-span-2 text-muted">{{ __('الفرع:') }} <strong class="text-ink">{{ $branch->name }}</strong>{{ __('، وعملته') }} {{ __($branch->currency->name) }}.</p>
+        <p class="sm:col-span-2 text-muted">{{ __('الفرع:') }} <strong class="text-heading">{{ $branch->name }}</strong>{{ __('، وعملته') }} {{ __($branch->currency->name) }}.</p>
     </div>
     <div id="lines" class="space-y-3"></div>
     <button type="button" id="add" class="btn-quiet mt-3">{{ __('إضافة سطر') }}</button>

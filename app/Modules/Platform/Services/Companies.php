@@ -41,7 +41,7 @@ class Companies
 
     public function create(PlatformAdmin $by, array $data): Company
     {
-        $company = Company::create(collect($data)->only('code', 'contact_name', 'contact_phone', 'notes', 'grace_days', 'max_users', 'max_branches')->all() + ['name' => $data['company_name'], 'is_ready' => false]);
+        $company = Company::create(collect($data)->only('code', 'contact_name', 'contact_phone', 'notes', 'grace_days', 'max_users', 'max_branches', 'design')->all() + ['name' => $data['company_name'], 'is_ready' => false]);
         $database = config('erp.company_database_prefix').$company->id;
         $made = false;
         try {

@@ -13,6 +13,8 @@ use App\Modules\Platform\Services\Companies;
 use App\Modules\Platform\Services\Offsite;
 use App\Modules\Platform\Services\Tenancy;
 use App\Modules\Platform\Support\Changelog;
+use App\Modules\Platform\Support\Design;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
@@ -64,7 +66,7 @@ class PlatformTest extends TestCase
 
     private function make(string $code, array $extra = []): Company
     {
-        $this->platform()->post('platform/companies', $extra + self::BASE + ['code' => $code, 'company_name' => "شركة $code", 'password' => 'temp12345', 'grace_days' => '7', 'months' => '12', 'amount' => '1200', 'amount_currency' => 'SAR'])->assertSessionHasNoErrors()->assertRedirectContains('platform/companies/');
+        $this->platform()->post('platform/companies', $extra + self::BASE + Design::DEFAULT + ['code' => $code, 'company_name' => "شركة $code", 'password' => 'temp12345', 'grace_days' => '7', 'months' => '12', 'amount' => '1200', 'amount_currency' => 'SAR'])->assertSessionHasNoErrors()->assertRedirectContains('platform/companies/');
 
         return Company::where('code', $code)->sole();
     }
@@ -462,5 +464,57 @@ class PlatformTest extends TestCase
         $this->artisan('erp:before-update')->assertSuccessful();
         $this->assertCount(1, glob("$dir/before-update/*"));
         \Illuminate\Support\Facades\File::deleteDirectory($dir);
+    }
+
+    public function test_each_company_has_its_own_design(): void
+    {
+        $x = $this->make('alnoor', ['brand' => '#ffd400', 'side' => '#ffffff', 'font' => 'cairo', 'corners' => 'round', 'login' => 'center', 'card' => 'wide'] + Design::DEFAULT);
+        $this->visitor()->get('c/alnoor');
+        $this->get('login')->assertOk()->assertSee('--color-brand:#ffd400', false)->assertSee('guest-center')->assertSee('font-sans:cairo', false);
+        $this->visitor()->get('c/main');
+        $this->get('login')->assertOk()->assertSee('--color-brand:#1d379f', false)->assertDontSee('guest-center');
+
+        // خط مرفوع: يُعرف من محتواه، ولا يُحذف وهو مستخدم
+        $font = 'wOF2'.str_repeat('x', 500);
+        $up = fn ($c, $extra = []) => $this->post('platform/fonts', $extra + ['name' => 'خطنا', 'regular' => UploadedFile::fake()->createWithContent('f.woff2', $c), 'allowed' => 1]);
+        $this->platform();
+        $up('<script>')->assertSessionHasErrors('regular');
+        $up($font, ['allowed' => 0])->assertSessionHasErrors('allowed');
+        $up($font)->assertSessionHasNoErrors();
+        $id = DB::connection('platform')->table('platform_fonts')->value('id');
+        $good = ['font' => "font-$id", 'theme' => 'dark', 'document' => 'color'] + Design::DEFAULT;
+        $this->put("platform/companies/{$x->id}/design", ['brand' => 'red;}'] + $good)->assertSessionHasErrors('brand');
+        $this->put("platform/companies/{$x->id}/design", ['font' => 'font-999'] + $good)->assertSessionHasErrors('font');
+        $this->put("platform/companies/{$x->id}/design", $good + ['save_as' => 'قالبي'])->assertSessionHasNoErrors();
+        $this->delete("platform/fonts/$id")->assertSessionHasErrors('font');
+        foreach (['platform/designs', "platform/companies/{$x->id}/design", 'platform/companies/create', "platform/companies/{$x->id}"] as $url) {
+            $this->get($url)->assertOk();
+        }
+        $this->get('platform/designs')->assertSee('قالبي')->assertSee('خطنا');
+        $this->visitor()->get('c/alnoor');
+        $this->get('login')->assertSee("url(/fonts/own/$id-regular)", false)->assertSee("t ||= 'dark'", false);
+        $this->assertSame($font, $this->get("fonts/own/$id-regular")->assertOk()->assertHeader('Content-Type', 'font/woff2')->getContent());
+        $this->get("fonts/own/$id-bold")->assertNotFound();
+
+        $this->visitor()->get('platform/designs')->assertRedirect(route('platform.login'));
+        $this->platform()->put("platform/companies/{$x->id}/design", Design::DEFAULT);
+        $this->delete("platform/fonts/$id")->assertSessionHasNoErrors();
+        DB::connection('platform')->table('platform_designs')->delete();
+    }
+
+    public function test_design_colors_stay_readable(): void
+    {
+        foreach (['#ffd400', '#ffffff', '#000000', '#777777', '#1d379f', '#00ff88'] as $brand) {
+            foreach (['#0a1152', '#ffffff', '#888888'] as $side) {
+                preg_match_all('/--color-([a-z-]+):(#[0-9a-f]{6})/', Design::css(['brand' => $brand, 'side' => $side] + Design::DEFAULT), $m);
+                foreach (array_chunk($m[1], intdiv(count($m[1]), 2)) as $i => $names) {
+                    $v = array_combine($names, array_chunk($m[2], count($names))[$i]);
+                    $page = $i ? '#172033' : '#f3f5f8';
+                    foreach ([['on-brand', $v['brand']], ['accent', $page], ['heading', $page], ['side-text', $v['side']]] as [$name, $on]) {
+                        $this->assertGreaterThanOrEqual(4.4, Design::contrast($v[$name], $on), "$brand $side $name $i");
+                    }
+                }
+            }
+        }
     }
 }

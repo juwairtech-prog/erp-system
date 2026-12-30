@@ -1,6 +1,6 @@
 @extends('platform.layout')
 @section('title', $company->name)
-@section('actions')<a class="btn-quiet" href="{{ route('platform.companies.edit', $company) }}">{{ __('تعديل') }}</a>@endsection
+@section('actions')<div class="flex gap-3"><a class="btn-quiet" href="{{ route('platform.companies.design', $company) }}">{{ __('التصميم') }}</a><a class="btn-quiet" href="{{ route('platform.companies.edit', $company) }}">{{ __('تعديل') }}</a></div>@endsection
 @section('content')
 <dl class="mb-6 grid grid-cols-2 md:grid-cols-4 gap-x-6 gap-y-4">
     <div><dt class="text-sm text-muted">{{ __('الحالة') }}</dt><dd>@include('platform.state')</dd></div>

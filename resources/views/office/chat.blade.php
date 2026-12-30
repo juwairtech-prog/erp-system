@@ -9,20 +9,20 @@
     @foreach ($rooms as $r)
         @php($o = $chat->other($r, $me))
         <a href="{{ route('chat.show', $r) }}" class="flex items-center gap-3 px-4 py-3 border-b border-line/70 hover:bg-canvas {{ $room?->is($r) ? 'bg-canvas font-semibold' : '' }}" @if ($room?->is($r)) aria-current="page" @endif>
-            @if ($o)<x-avatar :user="$o" />@else<span class="avatar grid place-items-center bg-brand text-white" aria-hidden="true"><svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="9" cy="8" r="3.2"/><path d="M3 19c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5M16 5.2a3.2 3.2 0 010 5.6M18 14c1.9.8 3 2.600 3 5"/></svg></span>@endif
+            @if ($o)<x-avatar :user="$o" />@else<span class="avatar grid place-items-center bg-brand text-on-brand" aria-hidden="true"><svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="9" cy="8" r="3.2"/><path d="M3 19c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5M16 5.2a3.2 3.2 0 010 5.6M18 14c1.9.8 3 2.600 3 5"/></svg></span>@endif
             <span class="min-w-0 grow truncate">{{ $chat->title($r, $me) }}</span>@if ($r->unread && ! $room?->is($r))<span class="badge">{{ $r->unread }}</span>@endif
         </a>
     @endforeach
     </nav>
-    <details class="border-t border-line p-3 text-sm"><summary class="cursor-pointer font-semibold text-brand min-h-8">{{ __('من يقرأ محادثاتي؟') }}</summary><p class="mt-1 text-muted">{{ __('أعضاء المحادثة فقط. لا يفتحها مدير النظام ولا الإدارة ولا مزود النظام من أي شاشة، وتُحفظ مشفرة. من يدير الخادم نفسه يملك مفتاحه، فلا ترسل كلمات مرور أو أسرارًا.') }}</p></details>
+    <details class="border-t border-line p-3 text-sm"><summary class="cursor-pointer font-semibold text-accent min-h-8">{{ __('من يقرأ محادثاتي؟') }}</summary><p class="mt-1 text-muted">{{ __('أعضاء المحادثة فقط. لا يفتحها مدير النظام ولا الإدارة ولا مزود النظام من أي شاشة، وتُحفظ مشفرة. من يدير الخادم نفسه يملك مفتاحه، فلا ترسل كلمات مرور أو أسرارًا.') }}</p></details>
 </aside>
 <section class="chat-main">
 @if ($room)
     <header class="flex items-center gap-3 border-b border-line px-4 py-2.5">
         <a class="md:hidden link min-h-11 inline-flex items-center" href="{{ route('chat.index') }}">{{ __('رجوع') }}</a>
         @if ($other)<x-avatar :user="$other" />@endif
-        <div class="min-w-0 grow"><h2 class="truncate">{{ $title }}</h2>@if ($members)<button type="button" class="text-sm text-brand underline underline-offset-4 cursor-pointer" onclick="document.getElementById('members').showModal()">{{ __('الأعضاء: :v1', ['v1' => $members->count()]) }}</button>@endif</div>
-        <form method="post" action="{{ route('chat.mute', $room) }}">@csrf <input type="hidden" name="muted" value="{{ $muted ? 0 : 1 }}"><button class="min-h-11 cursor-pointer text-sm text-muted hover:text-ink">{{ $muted ? __('إلغاء الكتم') : __('كتم') }}</button></form>
+        <div class="min-w-0 grow"><h2 class="truncate">{{ $title }}</h2>@if ($members)<button type="button" class="text-sm text-accent underline underline-offset-4 cursor-pointer" onclick="document.getElementById('members').showModal()">{{ __('الأعضاء: :v1', ['v1' => $members->count()]) }}</button>@endif</div>
+        <form method="post" action="{{ route('chat.mute', $room) }}">@csrf <input type="hidden" name="muted" value="{{ $muted ? 0 : 1 }}"><button class="min-h-11 cursor-pointer text-sm text-muted hover:text-heading">{{ $muted ? __('إلغاء الكتم') : __('كتم') }}</button></form>
     </header>
     <div id="log" class="chat-log" data-room="{{ route('chat.show', $room, false) }}" @if ($other) data-direct @endif role="log" aria-label="{{ $title }}" tabindex="0"><button type="button" id="older" class="btn-quiet mx-auto block" @unless ($more) hidden @endunless>{{ __('رسائل أقدم') }}</button><p id="none" class="m-auto text-center text-muted" hidden>{{ __('لا رسائل بعد. اكتب أول رسالة.') }}</p></div>
     <p id="fail" role="alert" class="px-4 py-2 text-sm text-red-700" hidden></p>

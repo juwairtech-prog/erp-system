@@ -3,7 +3,8 @@
 @section('content')
 <ol class="mb-6 max-w-3xl list-decimal ps-6 space-y-2">
     <li>{{ __('نزّل القالب:') }} @foreach (['items' => __('الأصناف'), 'customers' => __('العملاء'), 'suppliers' => __('الموردون')] as $type => $label)<a class="link me-3" href="{{ route('import.template', $type) }}">{{ $label }}</a>@endforeach</li>
-    <li>{{ __('الصق بياناتك تحت العناوين في Excel، واحفظ الملف بصيغة xlsx أو CSV UTF-8.') }}</li>
+    <li>{{ __('املأ الورقة الأولى في Excel واحفظ الملف كما هو. لكل عمود شرح يظهر عند الوقوف على خانته.') }}</li>
+    <li>{{ __('الباركود: اكتبه أو امسحه، أو اختر «نعم» في عمود «توليد باركود» لتكتبه الدالة. يعمل القالب مع أي جهاز قارئ باركود.') }}</li>
     <li>{{ __('ارفع الملف. إن وُجد خطأ في أي صف، فلن يُحفظ شيء، وتظهر لك أرقام الصفوف لتصحيحها.') }}</li>
 </ol>
 <form method="post" action="{{ route('import.store') }}" enctype="multipart/form-data" class="card p-6 max-w-3xl grid sm:grid-cols-2 gap-5">

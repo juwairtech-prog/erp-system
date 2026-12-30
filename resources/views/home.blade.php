@@ -3,7 +3,7 @@
 @section('content')
 @if ($sales)
 <div class="mb-6 grid sm:grid-cols-2 gap-5">
-    @foreach (['today' => __('مبيعات اليوم'), 'month' => __('مبيعات هذا الشهر')] as $k => $label)<section class="card p-4"><h2 class="mb-1">{{ $label }}</h2>@foreach ($sales as $code => $v)<p class="text-xl font-bold text-ink"><bdi dir="ltr" class="num">@money($v[$k]) {{ $code }}</bdi></p>@endforeach<p class="text-sm text-muted">{{ __('بعد المرتجعات وقبل الضريبة') }}</p></section>@endforeach
+    @foreach (['today' => __('مبيعات اليوم'), 'month' => __('مبيعات هذا الشهر')] as $k => $label)<section class="card p-4"><h2 class="mb-1">{{ $label }}</h2>@foreach ($sales as $code => $v)<p class="text-xl font-bold text-heading"><bdi dir="ltr" class="num">@money($v[$k]) {{ $code }}</bdi></p>@endforeach<p class="text-sm text-muted">{{ __('بعد المرتجعات وقبل الضريبة') }}</p></section>@endforeach
 </div>
 @endif
 @if ($tasks)

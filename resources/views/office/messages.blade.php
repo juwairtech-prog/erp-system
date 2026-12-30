@@ -10,7 +10,7 @@
 @forelse ($messages as $m)
 @php($new = $box === 'in' && ! $m->recipients->firstWhere('id', auth()->id())?->pivot->read_at)
 <li><a class="flex gap-3 px-4 py-3 hover:bg-canvas" href="{{ route('messages.show', $m) }}">@if ($box === 'in' && $m->sender)<x-avatar :user="$m->sender" />@endif<span class="block min-w-0 grow">
-    <span class="flex flex-wrap items-baseline justify-between gap-x-4"><span class="{{ $new ? 'font-bold text-ink' : 'font-semibold' }}">{{ $m->subject }}@if ($new) <span class="badge">{{ __('جديد') }}</span>@endif</span><bdi dir="ltr" class="num text-sm text-muted">{{ substr($m->created_at, 0, 16) }}</bdi></span>
+    <span class="flex flex-wrap items-baseline justify-between gap-x-4"><span class="{{ $new ? 'font-bold text-heading' : 'font-semibold' }}">{{ $m->subject }}@if ($new) <span class="badge">{{ __('جديد') }}</span>@endif</span><bdi dir="ltr" class="num text-sm text-muted">{{ substr($m->created_at, 0, 16) }}</bdi></span>
     <span class="block text-sm text-muted">{{ $box === 'in' ? ($m->sender?->name ?? __('النظام')) : __('إلى').': '.__($m->audience) }}@if ($m->files_count)، {{ __('مرفقات') }}: {{ $m->files_count }}@endif</span>
     <span class="block truncate">{{ Str::limit($m->body, 140) }}</span></span></a></li>
 @empty

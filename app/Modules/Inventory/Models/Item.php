@@ -14,7 +14,12 @@ class Item extends Model
 {
     use Auditable;
 
-    protected $fillable = ['code', 'name', 'barcode', 'brand', 'category_id', 'unit_id', 'reorder_level', 'notes', 'is_active', 'is_taxable'];
+    protected $fillable = ['code', 'name', 'barcode', 'brand', 'category_id', 'unit_id', 'reorder_level', 'notes', 'is_active', 'is_taxable', 'photo_id'];
+
+    public function photoUrl(): ?string
+    {
+        return $this->photo_id ? route('items.photo', $this->id, false).'?v='.$this->photo_id : null;
+    }
 
     protected function casts(): array
     {

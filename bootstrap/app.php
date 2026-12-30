@@ -23,7 +23,7 @@ return Application::configure(basePath: dirname(__DIR__))
         // يُحدَّد الفرع قبل جلب أي سجل من الرابط، وإلا فُتح سجل فرع آخر.
         $middleware->prependToPriorityList(before: SubstituteBindings::class, prepend: EnsureAccountReady::class);
         // الشركة أولًا: قبل التحقق من المستخدم وقبل أي سجل
-        $middleware->web(append: [ResolveCompany::class, SetLocale::class]);
+        $middleware->web(append: [\App\Modules\Core\Http\Middleware\RememberPagesOnly::class, ResolveCompany::class, SetLocale::class]);
         $middleware->prependToPriorityList(before: \Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests::class, prepend: ResolveCompany::class);
         $middleware->alias(['account' => EnsureAccountReady::class, 'throttle' => \App\Modules\Core\Http\Middleware\ThrottlePerRoute::class]);
         $middleware->redirectGuestsTo(fn ($request) => route($request->is('platform', 'platform/*') ? 'platform.login' : 'login'));

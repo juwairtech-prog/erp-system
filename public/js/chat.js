@@ -16,9 +16,9 @@
     const erase = (box) => { box.querySelector('.chat-body').replaceChildren(el('p', 'italic opacity-75', W.deleted)); };
     const make = (m) => {
         const row = el('div', 'chat-row' + (m.mine ? ' chat-mine' : '')); row.dataset.day = m.day; row.dataset.id = m.id;
-        if (!m.mine) { let a; if (m.photo) { a = el('img', 'avatar object-cover object-[50%_20%]'); a.src = m.photo; a.alt = ''; } else a = el('span', 'avatar grid place-items-center bg-slate-200 font-semibold text-ink', [...m.name][0]); a.ariaHidden = 'true'; row.append(a); }
+        if (!m.mine) { let a; if (m.photo) { a = el('img', 'avatar object-cover object-[50%_20%]'); a.src = m.photo; a.alt = ''; } else a = el('span', 'avatar grid place-items-center bg-slate-200 font-semibold text-heading', [...m.name][0]); a.ariaHidden = 'true'; row.append(a); }
         const bubble = el('div', 'chat-bubble'), body = el('div', 'chat-body');
-        if (!m.mine && !('direct' in log.dataset)) bubble.append(el('p', 'text-sm font-semibold text-brand', m.name));
+        if (!m.mine && !('direct' in log.dataset)) bubble.append(el('p', 'text-sm font-semibold text-accent', m.name));
         if (m.file) {
             const link = el('a', 'block'); link.href = m.file.url; link.target = '_blank'; link.rel = 'noopener';
             if (m.file.image) { const i = el('img', 'mb-1 max-h-64 max-w-full rounded-md'); i.src = m.file.url; i.alt = m.file.name; i.loading = 'lazy'; i.addEventListener('load', () => { if (near) down(); }); link.append(i); }

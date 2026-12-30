@@ -7,6 +7,7 @@ use App\Modules\Core\Models\StoredFile;
 use App\Modules\Core\Services\Storage;
 use App\Modules\Platform\Models\Company;
 use App\Modules\Platform\Services\Tenancy;
+use App\Modules\Platform\Support\Design;
 
 /** اسم التطبيق المثبت وأيقونته: من هوية الشركة، ومن لم ترفع شعارًا تظهر لها أيقونة جويرتك. */
 class AppIdentityController
@@ -22,7 +23,7 @@ class AppIdentityController
 
         return response()->json([
             'name' => $name, 'short_name' => mb_strimwidth($name, 0, 24, '…'), 'id' => '/c/'.$company->code, 'start_url' => '/c/'.$company->code, 'scope' => '/', 'display' => 'standalone',
-            'dir' => 'rtl', 'lang' => 'ar', 'background_color' => '#ffffff', 'theme_color' => '#000360',
+            'dir' => 'rtl', 'lang' => 'ar', 'background_color' => '#ffffff', 'theme_color' => Design::of($company)['side'],
             'icons' => [['src' => $src('192', 'icon-192'), 'sizes' => '192x192', 'type' => 'image/png'], ['src' => $src('512', 'icon-512'), 'sizes' => '512x512', 'type' => 'image/png'], ['src' => $src('maskable', 'icon-maskable'), 'sizes' => '512x512', 'type' => 'image/png', 'purpose' => 'maskable']],
         ], 200, ['Content-Type' => 'application/manifest+json'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     }

@@ -1,7 +1,7 @@
 @extends('platform.layout')
 @section('title', $company->exists ? __('تعديل ').$company->name : __('إضافة شركة'))
 @section('content')
-<form method="post" action="{{ $company->exists ? route('platform.companies.update', $company) : route('platform.companies.store') }}" class="max-w-3xl space-y-6">
+<form method="post" action="{{ $company->exists ? route('platform.companies.update', $company) : route('platform.companies.store') }}" class="max-w-5xl space-y-6">
     @csrf @if ($company->exists) @method('put') @endif
     <fieldset class="card p-6 grid sm:grid-cols-2 gap-5"><legend class="sr-only">{{ __('الشركة') }}</legend><h2 class="sm:col-span-2">{{ __('الشركة') }}</h2>
         <x-input name="company_name" label="اسم الشركة" :value="$company->name" required />
@@ -30,6 +30,7 @@
         <x-input name="username" label="اسم المستخدم" required dir="ltr" autocomplete="off" hint="حروف إنجليزية وأرقام فقط." />
         <x-input name="password" label="كلمة مرور مؤقتة" required type="password" dir="ltr" autocomplete="new-password" hint="8 أحرف على الأقل، وفيها حروف وأرقام. سيغيرها المستخدم عند أول دخول." />
     </fieldset>
+    <fieldset class="card p-6"><legend class="sr-only">{{ __('التصميم') }}</legend><h2 class="mb-1">{{ __('التصميم') }}</h2><p class="mb-5 text-muted">{{ __('تستطيع تغييره لاحقًا من صفحة الشركة.') }} <a class="link" href="{{ route('platform.designs') }}">{{ __('إضافة خط') }}</a></p>@include('platform.design-fields')</fieldset>
     @endunless
     <div class="flex gap-3"><button class="btn">{{ $company->exists ? __('حفظ') : __('إنشاء الشركة') }}</button><a class="btn-quiet" href="{{ $company->exists ? route('platform.companies.show', $company) : route('platform.home') }}">{{ __('إلغاء') }}</a></div>
 </form>

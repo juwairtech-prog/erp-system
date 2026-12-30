@@ -27,6 +27,7 @@ use App\Modules\Office\Http\Controllers\MessageController;
 use App\Modules\Office\Http\Controllers\RequestsController;
 use App\Modules\Office\Http\Controllers\SkillController;
 use App\Modules\Office\Http\Controllers\TemplateController;
+use App\Modules\Platform\Http\Controllers\DesignController;
 use App\Modules\Platform\Http\Controllers\OffsiteController;
 use App\Modules\Platform\Http\Controllers\RequestController;
 use App\Modules\Platform\Http\Controllers\TwoFactorController;
@@ -82,6 +83,7 @@ Route::get('c/{code}/card/{token}', [CardController::class, 'verify'])->where('t
 Route::get('c/{code}/card/{token}/photo', [CardController::class, 'photo'])->where('token', '[A-Za-z0-9]{20}')->middleware('throttle:60,1')->name('card.photo');
 // هيكل شاشة العمل دون اتصال، بلا بيانات
 Route::get('c/{code}/offline', [OfflineController::class, 'shell'])->middleware('throttle:60,1')->name('offline.app');
+Route::get('fonts/own/{font}-{weight}', [DesignController::class, 'font'])->whereNumber('font')->whereIn('weight', ['regular', 'bold'])->name('font');
 Route::get('version.json', [UpdateController::class, 'version'])->middleware('throttle:60,1')->name('version');
 Route::prefix('platform')->name('platform.')->group(function () {
     Route::get('setup', [PlatformAccountController::class, 'setup'])->name('setup');
@@ -101,6 +103,12 @@ Route::prefix('platform')->name('platform.')->group(function () {
         Route::post('two-factor', [TwoFactorController::class, 'start'])->middleware('throttle:10,1')->name('two-factor');
         Route::put('two-factor', [TwoFactorController::class, 'confirm'])->middleware('throttle:10,1');
         Route::delete('two-factor', [TwoFactorController::class, 'disable'])->middleware('throttle:10,1');
+        Route::get('designs', [DesignController::class, 'index'])->name('designs');
+        Route::delete('designs/{design}', [DesignController::class, 'destroy'])->whereNumber('design')->name('designs.destroy');
+        Route::post('fonts', [DesignController::class, 'storeFont'])->name('fonts.store');
+        Route::delete('fonts/{font}', [DesignController::class, 'destroyFont'])->whereNumber('font')->name('fonts.destroy');
+        Route::get('companies/{company}/design', [DesignController::class, 'edit'])->name('companies.design');
+        Route::put('companies/{company}/design', [DesignController::class, 'update']);
         Route::get('offsite', [OffsiteController::class, 'show'])->name('offsite');
         Route::put('offsite', [OffsiteController::class, 'update'])->middleware('throttle:20,1');
         Route::post('offsite/test', [OffsiteController::class, 'test'])->middleware('throttle:10,1')->name('offsite.test');
@@ -198,6 +206,8 @@ Route::middleware(['auth', 'account'])->group(function () {
     Route::post('assistant', [AssistantController::class, 'ask'])->middleware('throttle:40,1')->name('assistant.ask');
     Route::post('assistant/write', [AssistantController::class, 'write'])->middleware('throttle:20,1')->name('assistant.write');
 
+    Route::post('items/barcode', [ItemController::class, 'barcode'])->middleware(['can:items.manage', 'throttle:60,1'])->name('items.barcode');
+    Route::get('items/{item}/photo', [ItemController::class, 'photo'])->whereNumber('item')->name('items.photo');
     Route::resource('items', ItemController::class)->only(['create', 'store', 'edit', 'update'])->middleware('can:items.manage');
     // يفحص المتحكم الصلاحية: يحتاج إليه البائع والمشتري أيضًا
     Route::get('items/search', [ItemController::class, 'search'])->name('items.search');

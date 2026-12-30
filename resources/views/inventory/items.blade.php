@@ -12,7 +12,7 @@
     <thead><tr><th>{{ __('الرمز') }}</th><th>{{ __('الصنف') }}</th><th>{{ __('العلامة') }}</th><th>{{ __('التصنيف') }}</th><th>{{ __('الرصيد') }}</th><th>{{ __('حد الطلب') }}</th><th>{{ __('الحالة') }}</th></tr></thead>
     <tbody>
     @forelse ($items as $i)
-        <tr><td class="whitespace-nowrap"><a class="link" href="{{ route('items.show', $i) }}"><bdi>{{ $i->code }}</bdi></a></td><td class="font-semibold">{{ $i->name }}</td><td>{{ $i->brand }}</td><td>{{ $i->category?->name }}</td>
+        <tr><td class="whitespace-nowrap"><a class="link" href="{{ route('items.show', $i) }}"><bdi>{{ $i->code }}</bdi></a></td><td class="font-semibold"><span class="flex items-center gap-3"><x-item-photo :item="$i" class="size-10 shrink-0" />{{ $i->name }}</span></td><td>{{ $i->brand }}</td><td>{{ $i->category?->name }}</td>
         <td class="whitespace-nowrap {{ $i->reorder_level > 0 && $i->stock <= $i->reorder_level ? 'text-red-700 font-semibold' : '' }}"><span class="num">@qty($i->stock)</span> {{ __($i->unit->name) }}</td><td class="num">{{ $i->reorder_level > 0 ? (float) $i->reorder_level : '' }}</td><td><x-status :active="$i->is_active" /></td></tr>
     @empty
         <tr><td colspan="7" class="text-muted">{{ __('لا توجد أصناف مطابقة.') }}</td></tr>

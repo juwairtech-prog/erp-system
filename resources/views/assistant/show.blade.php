@@ -3,7 +3,7 @@
 @section('content')
 <div class="max-w-3xl">
 <p class="mb-3 text-muted">{{ __('يشرح لك النظام ويجهز طلباتك، ولا يصل إلى حسابات الشركة.') }}</p>
-<details class="mb-4 rounded-md border border-line bg-white px-4 py-2"><summary class="cursor-pointer min-h-8 font-semibold text-brand">{{ __('خصوصية أسئلتك') }}</summary><ul class="mt-2 mb-1 list-disc ps-5 space-y-1 text-muted">
+<details class="mb-4 rounded-md border border-line bg-surface px-4 py-2"><summary class="cursor-pointer min-h-8 font-semibold text-accent">{{ __('خصوصية أسئلتك') }}</summary><ul class="mt-2 mb-1 list-disc ps-5 space-y-1 text-muted">
     <li>{{ __('لا يحفظ النظام أسئلتك ولا الأجوبة، ولا تظهر في سجل العمليات، فلا تراها الإدارة ولا مدير النظام.') }}</li>
     <li>{{ __('الأسئلة الظاهرة هنا في هذه الصفحة وحدها، وتختفي عند إغلاقها أو عند الضغط على «مسح المحادثة».') }}</li>
     <li>@if ($engine === 'device'){{ __('النموذج يعمل داخل جهازك ولا يرسل سؤالك إلى أحد.') }}@elseif ($engine === 'server'){{ __('سؤالك يُرسل إلى خادم النموذج الذي اختارته شركتك، وقد يحتفظ ذلك الخادم بسجل خاص به. لا تكتب فيه أسرارًا.') }}@else{{ __('الجواب من دليل النظام ومما كتبته شركتك، ولا يُرسل سؤالك إلى أي خدمة خارجية.') }}@endif</li>

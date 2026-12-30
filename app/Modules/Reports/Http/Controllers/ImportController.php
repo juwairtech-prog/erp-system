@@ -4,6 +4,7 @@ namespace App\Modules\Reports\Http\Controllers;
 
 use App\Modules\Purchasing\Http\PurchaseForm;
 use App\Modules\Reports\Services\Importer;
+use App\Modules\Reports\Services\ImportTemplate;
 use App\Modules\Reports\Services\SheetReader;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -15,11 +16,9 @@ class ImportController
         return view('reports.import', ['branch' => PurchaseForm::branch()]);
     }
 
-    public function template(string $type)
+    public function template(ImportTemplate $template, string $type)
     {
-        $columns = array_map(fn ($c) => __($c), array_values(Importer::COLUMNS[$type]));
-
-        return response("\u{FEFF}".implode(',', $columns)."\r\n", 200, ['Content-Type' => 'text/csv; charset=UTF-8', 'Content-Disposition' => "attachment; filename=\"$type-template.csv\""]);
+        return response($template->build($type), 200, ['Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'Content-Disposition' => "attachment; filename=\"$type-template.xlsx\"", 'Cache-Control' => 'no-store']);
     }
 
     public function store(Request $request, SheetReader $reader, Importer $importer)

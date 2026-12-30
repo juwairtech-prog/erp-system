@@ -8,9 +8,9 @@
 <script src="/js/work-app.js?v={{ filemtime(public_path('js/work-app.js')) }}" defer></script>
 </head>
 <body class="min-h-screen" data-company="{{ $company->code }}">
-<header class="sticky top-0 z-10 bg-ink text-white px-4 py-3 print:hidden"><div class="mx-auto max-w-4xl flex flex-wrap items-center gap-x-4 gap-y-2">
+<header class="sticky top-0 z-10 bg-side text-side-text px-4 py-3 print:hidden"><div class="mx-auto max-w-4xl flex flex-wrap items-center gap-x-4 gap-y-2">
     @if ($logo)<img src="{{ route('company.icon', [$company->code, 'logo'], false) }}?v={{ $logo }}" alt="" class="h-9 max-w-24 rounded bg-white object-contain p-1">@endif
-    <strong class="grow">{{ $name }}</strong><span id="net" class="rounded-full px-3 py-1 text-sm font-semibold" role="status"></span><a class="underline underline-offset-4 min-h-11 inline-flex items-center" href="/">{{ __('النظام') }}</a></div></header>
+    <strong class="grow">{{ $name }}</strong>@include('partials.theme')<span id="net" class="rounded-full px-3 py-1 text-sm font-semibold" role="status"></span><a class="underline underline-offset-4 min-h-11 inline-flex items-center" href="/">{{ __('النظام') }}</a></div></header>
 @include('partials.staging')
 <main class="mx-auto max-w-4xl p-4 space-y-5 print:hidden">
     <h1>{{ __('العمل دون اتصال') }}</h1>

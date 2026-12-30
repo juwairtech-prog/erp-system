@@ -11,6 +11,7 @@ use App\Modules\Platform\Models\Company;
 use App\Modules\Platform\Models\CompanyEvent;
 use App\Modules\Platform\Services\Companies;
 use App\Modules\Platform\Services\Tenancy;
+use App\Modules\Platform\Support\Design;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
@@ -37,7 +38,7 @@ class CompanyController
 
     public function create()
     {
-        return view('platform.company-form', ['company' => new Company(['grace_days' => 7]), 'currencies' => Currency::all(), 'countries' => Country::all(), 'paid' => self::CURRENCIES]);
+        return view('platform.company-form', ['company' => new Company(['grace_days' => 7]), 'design' => Design::DEFAULT, 'templates' => Design::templates(), 'currencies' => Currency::all(), 'countries' => Country::all(), 'paid' => self::CURRENCIES]);
     }
 
     public function store(Request $request)
@@ -47,7 +48,8 @@ class CompanyController
             'business_type' => ['required', Rule::in(array_keys(config('erp.business_types')))], 'reporting_currency' => ['required', Rule::in(Currency::pluck('code'))],
             'country_code' => ['required', Rule::in(Country::pluck('code'))], 'branch_name' => ['required', 'string', 'max:100'],
             'name' => ['required', 'string', 'max:100'], 'username' => ['required', 'string', 'alpha_dash:ascii', 'max:50'], 'password' => ['required', Password::min(8)->letters()->numbers()],
-        ] + $this->period());
+        ] + $this->period() + Design::rules());
+        $data['design'] = array_intersect_key($data, Design::DEFAULT);
         set_time_limit(300);
         $company = $this->companies->create($request->user('platform'), $data);
 

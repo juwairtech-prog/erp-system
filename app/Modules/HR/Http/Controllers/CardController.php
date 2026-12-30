@@ -9,6 +9,7 @@ use App\Modules\Core\Services\Storage;
 use App\Modules\HR\Models\Employee;
 use App\Modules\Platform\Models\Company;
 use App\Modules\Platform\Services\Tenancy;
+use App\Modules\Platform\Support\Design;
 use Com\Tecnick\Barcode\Barcode;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -83,8 +84,9 @@ class CardController
         $color = preg_match('/^#[0-9a-f]{6}$/i', $brand['brand_color'] ?? '') ? $brand['brand_color'] : '#16324f';
         [$r, $g, $b] = sscanf($color, '#%02x%02x%02x');
         $code = $this->tenancy->company()->code;
+        $style = Design::of($this->tenancy->company())['card'];
 
-        return view('hr.cards', ['employees' => $employees, 'paper' => $paper, 'back' => $back, 'brand' => $brand, 'color' => $color,
+        return view('hr.cards', ['employees' => $employees, 'paper' => $paper, 'style' => $style, 'back' => $back, 'brand' => $brand, 'color' => $color,
             // لون الشركة قد يكون فاتحًا، فيُكتب عليه بالداكن
             'on' => (0.299 * $r + 0.587 * $g + 0.114 * $b) > 165 ? '#111827' : '#ffffff',
             'qr' => $employees->mapWithKeys(fn ($e) => [$e->id => 'data:image/svg+xml;base64,'.base64_encode((new Barcode)->getBarcodeObj('QRCODE,M', route('card.verify', [$code, $e->card_token]), -4, -4, 'black', [-4, -4, -4, -4])->setBackgroundColor('white')->getSvgCode())]),

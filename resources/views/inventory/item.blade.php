@@ -2,6 +2,7 @@
 @section('title', $item->code.' - '.$item->name)
 @section('actions')@can('items.manage')<a class="btn-quiet" href="{{ route('items.edit', $item) }}">{{ __('تعديل') }}</a>@endcan @endsection
 @section('content')
+@if ($item->photo_id)<a href="{{ $item->photoUrl() }}" target="_blank" class="mb-6 inline-block"><x-item-photo :item="$item" class="max-h-56 max-w-full" /></a>@endif
 <dl class="mb-6 grid grid-cols-2 md:grid-cols-4 gap-x-6 gap-y-3">
     <div><dt class="text-sm text-muted">{{ __('الوحدة') }}</dt><dd class="font-semibold">{{ __($item->unit->name) }}</dd></div>
     @if ($item->brand)<div><dt class="text-sm text-muted">{{ __('العلامة') }}</dt><dd class="font-semibold">{{ $item->brand }}</dd></div>@endif

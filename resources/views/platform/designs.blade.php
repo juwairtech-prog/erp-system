@@ -1,0 +1,15 @@
+@extends('platform.layout')
+@section('title', __('التصاميم والخطوط'))
+@section('content')
+<div class="space-y-6 max-w-4xl">
+<p class="text-muted">{{ __('لتغيير تصميم شركة افتح صفحتها واضغط «التصميم». القوالب هنا تختار منها عند الإنشاء أو التعديل.') }}</p>
+<section class="card p-6"><h2 class="mb-4">{{ __('القوالب') }}</h2><ul class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">@foreach ($templates as $key => [$name, $t])<li class="rounded-lg border border-line overflow-hidden"><div class="flex h-14" aria-hidden="true"><span class="w-1/3" style="background: {{ $t['side'] }}"></span><span class="grow bg-canvas grid place-items-center"><span class="h-6 w-16 rounded" style="background: {{ $t['brand'] }}"></span></span></div><div class="flex items-center justify-between gap-2 px-3 py-2"><span class="font-semibold">{{ __($name) }}</span>@if (str_starts_with($key, 'own-'))<form method="post" action="{{ route('platform.designs.destroy', substr($key, 4)) }}" onsubmit="return confirm(@js(__('هل تحذف القالب؟')))">@csrf @method('delete')<button class="min-h-8 cursor-pointer text-red-700 underline">{{ __('حذف') }}</button></form>@endif</div></li>@endforeach</ul></section>
+<section class="card p-6"><h2 class="mb-4">{{ __('خطوطك') }}</h2>
+    @forelse ($fonts as $f){!! '<style>'.App\Modules\Platform\Support\Design::face('font-'.$f->id).'</style>' !!}<div class="flex flex-wrap items-center gap-4 border-b border-line py-3"><div class="grow"><p class="font-semibold">{{ $f->name }} <span class="text-sm font-normal text-muted num">{{ (int) ceil($f->size * 0.75 / 1024) }} KB</span></p><p class="text-lg" style="font-family: font-{{ $f->id }}">فاتورة بيع رقم 1042، الإجمالي 368.00 <strong>Invoice</strong></p>@if ($u = $used['font-'.$f->id] ?? null)<p class="text-sm text-muted">{{ __('مستخدم عند: :v1', ['v1' => $u]) }}</p>@endif</div><form method="post" action="{{ route('platform.fonts.destroy', $f->id) }}" onsubmit="return confirm(@js(__('هل تحذف الخط؟')))">@csrf @method('delete')<button class="min-h-11 cursor-pointer text-red-700 underline">{{ __('حذف') }}</button></form></div>
+    @empty<p class="text-muted">{{ __('لم تضف خطوطًا بعد. الخطوط الجاهزة:') }} {{ implode('، ', App\Modules\Platform\Support\Design::FONTS) }}.</p>@endforelse
+    <form method="post" action="{{ route('platform.fonts.store') }}" enctype="multipart/form-data" class="mt-6 grid sm:grid-cols-3 gap-5">@csrf <h3 class="sm:col-span-3 font-bold text-heading">{{ __('إضافة خط') }}</h3>
+        <x-input name="name" label="اسم الخط" required maxlength="60" /><x-input name="regular" label="ملف الوزن العادي" type="file" required accept=".woff2,.woff,.ttf,.otf" class="py-2" hint="حتى 3 ميجابايت. الأفضل WOFF2 لأنه أسرع." /><x-input name="bold" label="ملف الوزن العريض" type="file" accept=".woff2,.woff,.ttf,.otf" class="py-2" />
+        <div class="sm:col-span-3"><x-check name="allowed" label="لدي حق استخدام هذا الخط ونشره داخل النظام" :checked="false" required /></div>
+        <div class="sm:col-span-3"><button class="btn">{{ __('إضافة الخط') }}</button></div></form></section>
+</div>
+@endsection

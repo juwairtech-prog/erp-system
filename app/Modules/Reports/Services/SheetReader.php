@@ -83,7 +83,7 @@ class SheetReader
                     continue;
                 }
                 $value = match ((string) $c['t']) {
-                    's' => $shared[(int) $c->v] ?? '', 'inlineStr' => (string) $c->is->t, default => (string) $c->v,
+                    's' => $shared[(int) $c->v] ?? '', 'inlineStr' => (string) $c->is->t, 'e' => '', default => (string) $c->v,
                 };
                 // Excel يكتب بعض الأرقام هكذا: 1.23E+5
                 $cells[$column - 1] = trim((string) $c['t'] === '' && is_numeric($value) && stripos($value, 'e') !== false ? rtrim(rtrim(number_format((float) $value, 6, '.', ''), '0'), '.') : $value);

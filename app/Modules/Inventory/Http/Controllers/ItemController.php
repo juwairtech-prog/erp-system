@@ -3,12 +3,16 @@
 namespace App\Modules\Inventory\Http\Controllers;
 
 use App\Modules\Core\Models\Setting;
+use App\Modules\Core\Models\StoredFile;
+use App\Modules\Core\Services\Storage;
 use App\Modules\Core\Support\CurrentBranch;
+use App\Modules\Core\Support\Picture;
 use App\Modules\Inventory\Models\Item;
 use App\Modules\Inventory\Models\ItemCategory;
 use App\Modules\Inventory\Models\StockBalance;
 use App\Modules\Inventory\Models\StockMovement;
 use App\Modules\Inventory\Models\Unit;
+use App\Modules\Inventory\Support\Barcode;
 use App\Modules\Sales\Models\ItemPrice;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -53,6 +57,19 @@ class ItemController
         return response()->json($items->map(fn ($i) => [
             'prices' => ['retail' => ($p = $prices->get($i->id))?->retail === null ? null : (float) $p->retail, 'wholesale' => $p?->wholesale === null ? null : (float) $p->wholesale],
             'cost' => isset($costs[$i->id]) ? round((float) $costs[$i->id], 2) : null, 'id' => $i->id, 'code' => $i->code, 'name' => $i->name, 'unit' => __($i->unit->name), 'taxable' => $i->is_taxable, 'stock' => (float) ($stock[$i->id] ?? 0)]));
+    }
+
+    public function barcode()
+    {
+        return response()->json(['barcode' => Barcode::reserve(1)[0]]);
+    }
+
+    /** يراها كل من يبحث عن الأصناف في عمله. */
+    public function photo(Request $request, Storage $storage, Item $item)
+    {
+        abort_unless(collect(['inventory.view', 'items.manage', 'sales.order', 'sales.invoice', 'purchases.order', 'purchases.invoice'])->contains(fn ($p) => $request->user()->can($p)), 403);
+
+        return $storage->response(StoredFile::findOrFail((int) $item->photo_id), true);
     }
 
     public function show(Request $request, Item $item)
@@ -118,7 +135,7 @@ class ItemController
             'vehicles' => ['array', 'max:100'], 'vehicles.*.make' => ['required', 'string', 'max:60'], 'vehicles.*.model' => ['nullable', 'string', 'max:60'],
             'vehicles.*.year_from' => ['nullable', 'integer', 'between:1950,2100'], 'vehicles.*.year_to' => ['nullable', 'integer', 'between:1950,2100', 'gte:vehicles.*.year_from'],
             'attributes' => ['array', 'max:50'], 'attributes.*.name' => ['required', 'string', 'max:60'], 'attributes.*.value' => ['required', 'string', 'max:120'],
-            'alternatives' => ['nullable', 'string', 'max:1000'],
+            'alternatives' => ['nullable', 'string', 'max:1000'], 'photo' => ['nullable', ...Picture::RULES],
         ]);
 
         if (Item::key($data['code']) === '') {
@@ -134,10 +151,13 @@ class ItemController
             throw ValidationException::withMessages(['alternatives' => __('رموز بديلة غير موجودة: ').implode('، ', $missing)]);
         }
 
-        DB::transaction(function () use ($request, $item, $data, $found) {
+        $old = $item->photo_id;
+        // الصورة اختيارية: بلا ملف جديد ولا طلب إزالة تبقى كما هي
+        $photo = $request->hasFile('photo') ? app(Storage::class)->save('item.jpg', 'image/jpeg', Picture::fit($request->file('photo'), 1200), $request->user()->id)->id : ($request->boolean('remove_photo') ? null : $old);
+        DB::transaction(function () use ($request, $item, $data, $found, $photo) {
             $category = filled($data['category'] ?? null) ? ItemCategory::firstOrCreate(['name' => trim($data['category'])])->id : null;
             $item->fill(collect($data)->only(['code', 'name', 'barcode', 'brand', 'unit_id', 'notes'])->all() + [
-                'category_id' => $category, 'reorder_level' => $data['reorder_level'] ?? 0, 'is_active' => $request->boolean('is_active'), 'is_taxable' => $request->boolean('is_taxable'),
+                'photo_id' => $photo, 'category_id' => $category, 'reorder_level' => $data['reorder_level'] ?? 0, 'is_active' => $request->boolean('is_active'), 'is_taxable' => $request->boolean('is_taxable'),
             ])->save();
 
             $item->numbers()->delete();
@@ -153,6 +173,10 @@ class ItemController
                 DB::table('item_alternatives')->insert([['item_id' => $item->id, 'alternative_id' => $id], ['item_id' => $id, 'alternative_id' => $item->id]]);
             }
         });
+
+        if ($old && $old !== $photo && ($file = StoredFile::find($old))) {
+            app(Storage::class)->forget($file);
+        }
 
         return redirect()->route('items.show', $item)->with('ok', __('حُفظ الصنف :v1.', ['v1' => $item->code]));
     }

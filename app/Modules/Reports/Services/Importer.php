@@ -13,6 +13,7 @@ use App\Modules\Inventory\Models\ItemCategory;
 use App\Modules\Inventory\Models\Unit;
 use App\Modules\Inventory\Models\Warehouse;
 use App\Modules\Inventory\Services\Stock;
+use App\Modules\Inventory\Support\Barcode;
 use App\Modules\Purchasing\Models\Supplier;
 use App\Modules\Sales\Models\Customer;
 use App\Modules\Sales\Models\ItemPrice;
@@ -24,13 +25,13 @@ use Illuminate\Validation\ValidationException;
 class Importer
 {
     public const COLUMNS = [
-        'items' => ['code' => 'الرمز', 'name' => 'اسم الصنف', 'unit' => 'الوحدة', 'category' => 'التصنيف', 'brand' => 'العلامة', 'barcode' => 'الباركود', 'numbers' => 'أرقام أخرى', 'reorder' => 'حد الطلب',
+        'items' => ['code' => 'الرمز', 'name' => 'اسم الصنف', 'unit' => 'الوحدة', 'category' => 'التصنيف', 'brand' => 'العلامة', 'barcode' => 'الباركود', 'make' => 'توليد باركود', 'numbers' => 'أرقام أخرى', 'reorder' => 'حد الطلب',
             'retail' => 'سعر التجزئة', 'wholesale' => 'سعر الجملة', 'quantity' => 'الكمية الافتتاحية', 'cost' => 'تكلفة الوحدة'],
         'customers' => ['name' => 'الاسم', 'phone' => 'الهاتف', 'tax_number' => 'الرقم الضريبي', 'address' => 'العنوان', 'days' => 'مهلة السداد بالأيام', 'balance' => 'الرصيد الافتتاحي'],
         'suppliers' => ['name' => 'الاسم', 'phone' => 'الهاتف', 'tax_number' => 'الرقم الضريبي', 'address' => 'العنوان', 'days' => 'مهلة السداد بالأيام', 'balance' => 'الرصيد الافتتاحي'],
     ];
     private const NUMERIC = ['reorder' => 3, 'retail' => 4, 'wholesale' => 4, 'quantity' => 3, 'cost' => 6, 'days' => 0, 'balance' => 2];
-    private const MAX = 5000;
+    public const MAX = 5000;
 
     private array $errors = [];
 
@@ -119,6 +120,10 @@ class Importer
             $seen[$key] = $n + 1;
             $unit = $r['unit'] === '' ? $units->first() : $units->get($this->plain($r['unit']));
             $unit || $this->error($n, __('الوحدة «:v1» غير معروفة. الوحدات المتاحة: ', ['v1' => $r['unit']]).Unit::pluck('name')->map(fn ($u) => __($u))->join('، '));
+            // من له باركود يبقى عليه. وما لم تحسبه الدالة في Excel يولّده النظام
+            if (in_array($this->plain($r['make']), ['نعم', 'yes', '1', 'x'], true)) {
+                $r['barcode'] = $existing[$key]->barcode ?? ($r['barcode'] !== '' ? $r['barcode'] : Barcode::reserve(1)[0]);
+            }
             if ($r['barcode'] !== '' && ($barcodes[$r['barcode']] ?? $key) !== $key) {
                 $this->error($n, __('الباركود :v1 مستخدم لصنف آخر.', ['v1' => $r['barcode']]));
             }

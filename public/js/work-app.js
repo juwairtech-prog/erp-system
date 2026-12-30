@@ -15,7 +15,7 @@
     const age = () => data ? (Date.now() - data.saved) / 864e5 : 0;
     const note = (t) => { $('note').textContent = t || ''; };
 
-    const net = () => { const on = navigator.onLine; $('net').textContent = on ? W.online : W.offline; $('net').className = 'rounded-full px-3 py-1 text-sm font-semibold ' + (on ? 'bg-emerald-200 text-emerald-950' : 'bg-amber-300 text-ink'); $('refresh').disabled = $('sync').disabled = !on; };
+    const net = () => { const on = navigator.onLine; $('net').textContent = on ? W.online : W.offline; $('net').className = 'rounded-full px-3 py-1 text-sm font-semibold ' + (on ? 'bg-[#a7f3d0] text-[#022c22]' : 'bg-[#fcd34d] text-[#0a1152]'); $('refresh').disabled = $('sync').disabled = !on; };
     const make = async (type, payload) => {
         const n = ((await Work.get('serial')) || 0) + 1; await Work.set('serial', n);
         let device = await Work.get('device'); if (!device) { device = uid().slice(0, 4).toUpperCase(); await Work.set('device', device); }

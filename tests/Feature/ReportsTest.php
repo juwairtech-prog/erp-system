@@ -260,4 +260,74 @@ class ReportsTest extends TestCase
     {
         $this->get('dashboards/owner')->assertOk()->assertSee('أدخل سعر صرف');
     }
+
+    public function test_excel_template_has_separate_columns_and_makes_barcodes(): void
+    {
+        $file = fn ($bytes) => tap(tempnam(sys_get_temp_dir(), 'x'), fn ($p) => file_put_contents($p, $bytes));
+        foreach (['items', 'customers', 'suppliers'] as $type) {
+            $bytes = $this->get("import/template/$type")->assertOk()->assertHeader('Content-Disposition', "attachment; filename=\"$type-template.xlsx\"")->getContent();
+            $rows = app(SheetReader::class)->rows($file($bytes), 'xlsx');
+            $this->assertSame(array_values(\App\Modules\Reports\Services\Importer::COLUMNS[$type]), $rows[0]);
+        }
+        // قالب فارغ لا يُستورد منه شيء، والقالبان لا يتشاركان رقمًا
+        $codes = function () {
+            preg_match_all('/&quot;(28\d{11})&quot;|"(28\d{11})"/', $this->part($this->get('import/template/items')->getContent()), $m);
+
+            return array_filter([...$m[1], ...$m[2]]);
+        };
+        [$a, $b] = [$codes(), $codes()];
+        $this->assertCount(5000, $a);
+        $this->assertSame([], array_intersect($a, $b));
+        $this->assertSame('5901234123457', '590123412345'.\App\Modules\Inventory\Support\Barcode::check('590123412345'));
+
+        $send = fn (string $csv) => $this->post('import', ['branch_id' => $this->jeddah->id, 'type' => 'items', 'date' => '2026-01-01', 'file' => UploadedFile::fake()->createWithContent('i.csv', "\u{FEFF}".$csv)]);
+        $send("الرمز,اسم الصنف,الباركود,توليد باركود\nB1,أ,,نعم\nB2,ب,0012345678905,\nB3,ج,,\nB4,د,2899999999993,نعم\n")->assertSessionHasNoErrors();
+        $code = fn ($c) => DB::table('items')->where('code', $c)->value('barcode');
+        $made = $code('B1');
+        $this->assertMatchesRegularExpression('/^28\d{11}$/', $made);
+        $this->assertSame(['0012345678905', null, '2899999999993'], [$code('B2'), $code('B3'), $code('B4')]);
+        // إعادة الاستيراد لا تغير باركودًا طُبع على البضاعة
+        $send("الرمز,اسم الصنف,الباركود,توليد باركود\nB1,أ,2811111111117,نعم\n")->assertSessionHasNoErrors();
+        $this->assertSame($made, $code('B1'));
+        $this->assertMatchesRegularExpression('/^28\d{11}$/', $this->postJson('items/barcode')->assertOk()->json('barcode'));
+    }
+
+    private function part(string $bytes): string
+    {
+        $p = tempnam(sys_get_temp_dir(), 'x');
+        file_put_contents($p, $bytes);
+        $zip = new \ZipArchive;
+        $zip->open($p);
+
+        return $zip->getFromName('xl/worksheets/sheet1.xml');
+    }
+
+    public function test_item_photo_is_optional(): void
+    {
+        $unit = DB::table('units')->value('id');
+        $data = ['code' => 'P1', 'name' => 'صنف', 'unit_id' => $unit, 'is_active' => 1];
+        $this->post('items', $data)->assertSessionHasNoErrors();
+        $item = \App\Modules\Inventory\Models\Item::where('code', 'P1')->sole();
+        $this->get("items/{$item->id}/photo")->assertNotFound();
+        $photo = fn () => UploadedFile::fake()->image('p.png', 2400, 1200);
+        $this->put("items/{$item->id}", $data + ['photo' => $photo()])->assertSessionHasNoErrors();
+        $first = $item->fresh()->photo_id;
+        $r = $this->get("items/{$item->id}/photo")->assertOk()->assertHeader('Content-Type', 'image/jpeg');
+        $this->assertSame([1200, 600], array_slice(getimagesizefromstring($r->getContent()), 0, 2));
+        $this->get('items')->assertOk()->assertSee("/items/{$item->id}/photo?v=$first", false);
+        $this->get("items/{$item->id}")->assertOk();
+        // جلب الصورة لا يجعلها «الصفحة السابقة»
+        $this->get("items/{$item->id}/photo")->assertOk();
+        $this->assertStringEndsWith("items/{$item->id}", session()->previousUrl());
+        $this->get("items/{$item->id}/edit")->assertOk()->assertSee('إزالة الصورة');
+        // الحفظ بلا ملف يبقي الصورة، والتبديل والإزالة يحذفان القديمة
+        $this->put("items/{$item->id}", $data);
+        $this->assertSame($first, $item->fresh()->photo_id);
+        $this->put("items/{$item->id}", $data + ['photo' => $photo()]);
+        $this->assertNull(\App\Modules\Core\Models\StoredFile::find($first));
+        $this->put("items/{$item->id}", $data + ['remove_photo' => 1]);
+        $this->assertNull($item->fresh()->photo_id);
+        $this->assertSame(0, DB::table('stored_files')->count());
+        $this->put("items/{$item->id}", $data + ['photo' => UploadedFile::fake()->createWithContent('a.jpg', 'x')])->assertSessionHasErrors('photo');
+    }
 }

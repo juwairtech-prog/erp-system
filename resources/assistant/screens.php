@@ -133,6 +133,7 @@ return [
     'items.*' => [['الأصناف', 'Items'], ['الأصناف وأرقامها البديلة وأرصدتها في المستودعات.', 'Items, their other part numbers and their stock in each warehouse.'], [
         ['inventory.view', ['ابحث بالاسم أو الباركود أو أي رقم للقطعة، وافتح الصنف لترى حركته.', 'Search by name, barcode or any part number, and open an item to see its movements.']],
         ['items.manage', ['أضف صنفًا، وحدد «حد الطلب» ليظهر تنبيه عند نقصه.', 'Add an item, and set its reorder level to be alerted when it runs low.']],
+        ['items.manage', ['صورة الصنف اختيارية، وزر «توليد باركود» يعطي الصنف رقمًا جديدًا إن لم يكن عليه باركود.', 'The photo is optional, and “Generate barcode” gives the item a new number if it has none.']],
         ['import.manage', ['لإضافة أصناف كثيرة استخدم الإعدادات ← استيراد من Excel.', 'For many items use Settings → Import from Excel.']],
     ]],
     'stock.index' => [['أرصدة المخزون', 'Stock balances'], ['الكمية الموجودة من كل صنف في كل مستودع.', 'How much of each item is in each warehouse.'], [
