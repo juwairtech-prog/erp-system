@@ -58,32 +58,41 @@ class Backup
     /** يستبدل قاعدة البيانات الحالية بمحتوى الملف. يفحص اكتمال الملف قبل أن يحذف شيئًا. */
     public function restore(string $path): int
     {
-        $lines = function () use ($path) {
-            $in = gzopen($path, 'rb') ?: throw new RuntimeException('Cannot read backup');
-            while (($line = gzgets($in)) !== false) {
-                yield rtrim($line, "\n");
-            }
-            gzclose($in);
-        };
-        $first = $last = null;
-        foreach ($lines() as $line) {
-            $first ??= $line;
-            $last = $line;
-        }
-        if (! str_starts_with((string) $first, self::HEADER) || $last !== self::FOOTER) {
-            throw new RuntimeException('Backup file is incomplete or not an ERP backup');
-        }
+        $this->check($path);
         $pdo = DB::connection()->getPdo();
         $pdo->exec('SET FOREIGN_KEY_CHECKS = 0');
         $count = 0;
-        foreach ($lines() as $line) {
+        foreach ($this->lines($path) as $line) {
             if (! str_starts_with($line, '--')) {
-                $pdo->exec($line);
+                // ترتيب حروف خاص بـ MySQL 8 لا تعرفه MariaDB في الاستضافات العادية
+                $pdo->exec(str_starts_with($line, 'CREATE TABLE') ? str_replace('utf8mb4_0900_ai_ci', 'utf8mb4_unicode_ci', $line) : $line);
                 $count++;
             }
         }
         $pdo->exec('SET FOREIGN_KEY_CHECKS = 1');
 
         return $count;
+    }
+
+    /** يتأكد من اكتمال الملف دون أن يغيّر شيئًا. */
+    public function check(string $path): void
+    {
+        $first = $last = null;
+        foreach ($this->lines($path) as $line) {
+            $first ??= $line;
+            $last = $line;
+        }
+        if (! str_starts_with((string) $first, self::HEADER) || $last !== self::FOOTER) {
+            throw new RuntimeException('Backup file is incomplete or not an ERP backup');
+        }
+    }
+
+    private function lines(string $path): \Generator
+    {
+        $in = gzopen($path, 'rb') ?: throw new RuntimeException('Cannot read backup');
+        while (($line = gzgets($in)) !== false) {
+            yield rtrim($line, "\n");
+        }
+        gzclose($in);
     }
 }

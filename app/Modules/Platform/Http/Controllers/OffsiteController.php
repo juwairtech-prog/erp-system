@@ -3,8 +3,10 @@
 namespace App\Modules\Platform\Http\Controllers;
 
 use App\Modules\Platform\Services\Offsite;
+use App\Modules\Platform\Services\Transfer;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\Rule;
 use Throwable;
 
@@ -43,6 +45,24 @@ class OffsiteController
         }
 
         return back()->with('ok', __('نجح الاتصال: كُتب ملف تجربة وقُرئ وحُذف.'));
+    }
+
+    /** كل الشركات ومرفقاتها ومفتاح النظام في ملف واحد، لنقل النظام إلى استضافة أخرى. */
+    public function export(Request $request, Transfer $transfer)
+    {
+        $d = $request->validate(['current_password' => ['required', 'current_password:platform'], 'file_password' => ['required', 'string', 'min:12', 'max:100', 'confirmed']]);
+        set_time_limit(0);
+        ini_set('memory_limit', '1024M');
+        $path = tempnam(sys_get_temp_dir(), 'erp');
+        try {
+            $transfer->export($path, $d['file_password']);
+        } catch (Throwable $e) {
+            @unlink($path);
+            throw $e;
+        }
+        Log::notice('Full transfer file downloaded', ['admin' => $request->user('platform')->id, 'ip' => $request->ip()]);
+
+        return response()->download($path, 'erp-transfer-'.now()->format('Y-m-d-Hi').'.zip')->deleteFileAfterSend();
     }
 
     public function run()

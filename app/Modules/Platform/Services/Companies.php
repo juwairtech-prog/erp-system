@@ -8,9 +8,11 @@ use App\Modules\Core\Services\InitialSetup;
 use App\Modules\Platform\Models\Company;
 use App\Modules\Platform\Models\PlatformAdmin;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Validation\ValidationException;
 use Throwable;
 
 /** إنشاء الشركات وتجديد اشتراكاتها وإيقافها. */
@@ -42,10 +44,9 @@ class Companies
     public function create(PlatformAdmin $by, array $data): Company
     {
         $company = Company::create(collect($data)->only('code', 'contact_name', 'contact_phone', 'notes', 'grace_days', 'max_users', 'max_branches', 'design')->all() + ['name' => $data['company_name'], 'is_ready' => false]);
-        $database = config('erp.company_database_prefix').$company->id;
         $made = false;
         try {
-            $made = $this->createDatabase($database, true);
+            [$database, $made] = $this->newDatabase($company->id);
             $company->database = $database;
             $this->tenancy->run($company, function () use ($data) {
                 $this->migrate('tenant');
@@ -131,14 +132,43 @@ class Companies
         Artisan::call('migrate', ['--database' => $connection, '--force' => true] + ($path ? ['--path' => $path] : []));
     }
 
+    /**
+     * قاعدة لشركة جديدة. في الاستضافات العادية لا يُسمح للنظام بإنشاء القواعد،
+     * فيأخذ قاعدة فارغة أنشأها صاحب الاستضافة من لوحته ويبدأ اسمها بالبادئة نفسها.
+     *
+     * @return array{string, bool} الاسم، وهل أنشأها النظام الآن
+     */
+    public function newDatabase(int $id): array
+    {
+        $prefix = config('erp.company_database_prefix');
+        try {
+            $this->createDatabase($prefix.$id, true);
+
+            return [$prefix.$id, true];
+        } catch (QueryException $e) {
+            if (! in_array((int) ($e->errorInfo[1] ?? 0), [1044, 1142, 1227], true)) {
+                throw $e;
+            }
+        }
+        $used = Company::whereNotNull('database')->pluck('database')->all();
+        $ready = collect(DB::connection('mysql')->select('SELECT s.schema_name AS name FROM information_schema.schemata s WHERE LEFT(s.schema_name, ?) = ? AND NOT EXISTS (SELECT 1 FROM information_schema.tables t WHERE t.table_schema = s.schema_name) ORDER BY LENGTH(s.schema_name), s.schema_name', [strlen($prefix), $prefix]))
+            ->pluck('name')->first(fn ($n) => ! in_array($n, $used, true));
+        if (! $ready) {
+            throw ValidationException::withMessages(['code' => __('الاستضافة لا تسمح للنظام بإنشاء قاعدة بيانات. أنشئ من لوحة الاستضافة قاعدة فارغة اسمها :v1 وامنح مستخدم النظام كل الصلاحيات عليها، ثم أعد المحاولة.', ['v1' => $prefix.$id])]);
+        }
+
+        return [$ready, false];
+    }
+
     /** الاسم من الإعدادات والرقم فقط، لا من المستخدم. */
-    private function createDatabase(string $name, bool $mustBeNew = false): bool
+    private function createDatabase(string $name, bool $mustBeNew = false): void
     {
         if (! preg_match('/^[A-Za-z0-9_]{1,64}$/', $name)) {
             throw new \InvalidArgumentException('Invalid database name');
         }
-        DB::connection('mysql')->statement('CREATE DATABASE '.($mustBeNew ? '' : 'IF NOT EXISTS ')."`$name` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
-
-        return true;
+        if (! $mustBeNew && DB::connection('mysql')->select('SELECT 1 FROM information_schema.schemata WHERE schema_name = ?', [$name])) {
+            return;
+        }
+        DB::connection('mysql')->statement("CREATE DATABASE `$name` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
     }
 }

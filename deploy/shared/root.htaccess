@@ -1,0 +1,8 @@
+# حين يكون مجلد النظام كله هو مجلد الموقع: كل طلب يذهب إلى public، فلا يُفتح أي ملف داخلي
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteRule ^(.*)$ public/$1 [L]
+</IfModule>
+<IfModule !mod_rewrite.c>
+    Require all denied
+</IfModule>

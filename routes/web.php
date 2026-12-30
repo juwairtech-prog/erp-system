@@ -113,6 +113,7 @@ Route::prefix('platform')->name('platform.')->group(function () {
         Route::put('offsite', [OffsiteController::class, 'update'])->middleware('throttle:20,1');
         Route::post('offsite/test', [OffsiteController::class, 'test'])->middleware('throttle:10,1')->name('offsite.test');
         Route::post('offsite/run', [OffsiteController::class, 'run'])->middleware('throttle:5,1')->name('offsite.run');
+        Route::post('offsite/export', [OffsiteController::class, 'export'])->middleware('throttle:5,10')->name('offsite.export');
         Route::get('requests', [RequestController::class, 'index'])->name('requests');
         Route::post('requests/{companyRequest}/reply', [RequestController::class, 'reply'])->name('requests.reply');
         Route::resource('companies', CompanyController::class)->only(['create', 'store', 'show', 'edit', 'update']);

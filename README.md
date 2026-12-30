@@ -77,3 +77,9 @@
 - قبل تعديل الجداول بإصدار جديد تُنسخ كل القواعد إلى `ERP_FILES_PATH/before-update`، وتبقى آخر ثلاث نسخ.
 - خادم الشركة نفسها: `git clone` بمفتاح قراءة فقط، ثم `sudo sh deploy/install.sh https://erp.company.com`، ثم وسيط https أمام المنفذ 8080. بعدها يحدّث مدير النظام من شاشة «الإصدار والتحديثات». العنوان الذي يُسأل عن آخر إصدار: `ERP_UPDATE_URL`.
 - النسخ خارج الخادم من بوابة المزود. `php artisan erp:offsite` ينفذها الآن، و`erp:offsite-files` يعيد المرفقات الناقصة.
+
+## النقل إلى استضافة أخرى
+
+- `sh deploy/package.sh erp.zip` يبني حزمة كاملة فيها المكتبات والتصميم ومثبّت `public/install.php` برمز خاص بها. الخطوات للمستخدم في `INSTALL.html`.
+- البيانات من بوابة المزود، أو بالأمر `php artisan erp:export file.zip`، وتُستورد بالأمر `php artisan erp:import file.zip`. الملف مشفر وفيه `APP_KEY`.
+- إن لم تسمح الاستضافة بإنشاء القواعد، أخذ النظام قاعدة فارغة يبدأ اسمها بالبادئة `<DB_DATABASE>_c`.

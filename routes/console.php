@@ -6,6 +6,7 @@ use App\Modules\Platform\Models\Company;
 use App\Modules\Platform\Services\Companies;
 use App\Modules\Platform\Services\Offsite;
 use App\Modules\Platform\Services\Tenancy;
+use App\Modules\Platform\Services\Transfer;
 use App\Modules\Platform\Services\Updates;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
@@ -55,6 +56,30 @@ Artisan::command('erp:offsite', function (Offsite $offsite) {
 Artisan::command('erp:offsite-files', function (Offsite $offsite) {
     $this->info($offsite->restoreFiles().' files restored');
 })->purpose('Bring missing attachments back from the off-site copy');
+
+Artisan::command('erp:export {file} {--password=}', function (Transfer $transfer) {
+    $transfer->export($this->argument('file'), $this->option('password') ?: ($this->secret('Password for the file') ?: throw new RuntimeException('A password is required')));
+    $this->info('Written: '.$this->argument('file'));
+})->purpose('One encrypted file with every company, attachments and the system key');
+
+Artisan::command('erp:import {file} {--password=} {--force}', function (Transfer $transfer) {
+    if (! $this->option('force') && ! $transfer->isEmpty() && ! $this->confirm('This system already has data. ALL of it will be replaced. Continue?')) {
+        return 1;
+    }
+    $r = $transfer->import($this->argument('file'), $this->option('password') ?: (string) $this->secret('Password of the file'));
+    $this->info('Companies: '.implode(', ', $r['companies']).". Attachments: $r[files]");
+    if ($r['key'] !== config('app.key')) {
+        $env = app()->environmentFilePath();
+        $old = is_file($env) ? file_get_contents($env) : '';
+        $new = preg_replace('/^APP_KEY=.*$/m', 'APP_KEY='.$r['key'], $old, 1, $n);
+        if ($n && file_put_contents($env, $new) !== false) {
+            $this->info('APP_KEY updated in .env');
+        } else {
+            $this->warn('Set this in the server environment, then restart. Without it saved chats cannot be opened:');
+            $this->line('APP_KEY='.$r['key']);
+        }
+    }
+})->purpose('Load a full transfer file into this system');
 
 Schedule::command('erp:offsite')->dailyAt('03:30')->withoutOverlapping(180);
 Schedule::command('erp:nightly-backup')->dailyAt('02:30')->withoutOverlapping(180);

@@ -20,6 +20,14 @@
     <div class="sm:col-span-2 lg:col-span-3"><button class="btn">{{ __('حفظ') }}</button></div></form>
     @if ($ready)<div class="mt-5 pt-5 border-t border-line flex flex-wrap gap-3"><form method="post" action="{{ route('platform.offsite.test') }}">@csrf<button class="btn-quiet">{{ __('تجربة الاتصال') }}</button></form><form method="post" action="{{ route('platform.offsite.run') }}">@csrf<button class="btn-quiet">{{ __('انسخ الآن') }}</button></form></div>@endif
 </section>
+<section class="card p-6"><h2>{{ __('نقل النظام إلى استضافة أخرى') }}</h2>
+    <p class="mt-2 text-muted">{{ __('ملف واحد فيه كل الشركات والاشتراكات والمرفقات ومفتاح النظام. يستورده النظام على الاستضافة الجديدة كما هو.') }}</p>
+    <form method="post" action="{{ route('platform.offsite.export') }}" data-download class="mt-4 grid sm:grid-cols-3 gap-5">@csrf
+        <x-input name="current_password" label="كلمة مرور حسابك" type="password" required dir="ltr" autocomplete="current-password" />
+        <x-input name="file_password" label="كلمة مرور للملف" type="password" required minlength="12" dir="ltr" autocomplete="new-password" :hint="__('12 حرفًا على الأقل.')" />
+        <x-input name="file_password_confirmation" label="تأكيد كلمة مرور الملف" type="password" required dir="ltr" autocomplete="new-password" />
+        <p class="sm:col-span-3 font-semibold text-amber-800">{{ __('من يملك الملف وكلمة مروره يفتح كل بيانات الشركات، فلا ترسله إلى أحد. ومن دون كلمة المرور لا يمكن فتحه.') }}</p>
+        <div class="sm:col-span-3"><button class="btn">{{ __('تنزيل النظام كاملًا') }}</button></div></form></section>
 <section class="card overflow-x-auto"><h2 class="px-4 pt-4 pb-2">{{ __('آخر النسخ') }}</h2><table class="table"><thead><tr><th>{{ __('التاريخ') }}</th><th>{{ __('القواعد') }}</th><th>{{ __('الحجم') }}</th><th>{{ __('الحالة') }}</th></tr></thead><tbody>
 @forelse ($runs as $r)<tr><td><bdi dir="ltr" class="num">{{ substr($r->created_at, 0, 16) }}</bdi></td><td class="num">{{ count(json_decode($r->paths, true)) }}</td><td><bdi dir="ltr" class="num">{{ number_format($r->size / 1048576, 2) }} MB</bdi></td><td>@if ($r->error)<span class="text-red-700">{{ __('لم تكتمل') }}</span> <bdi dir="ltr" class="block text-sm text-muted break-words">{{ $r->error }}</bdi>@else<span class="text-emerald-800">{{ __('نجحت') }}</span>@endif</td></tr>
 @empty<tr><td colspan="4" class="text-muted">{{ __('لا توجد نسخ بعد.') }}</td></tr>@endforelse</tbody></table>@if ($files)<p class="px-4 pb-4 text-sm text-muted">{{ __('المرفقات المحفوظة خارج الخادم: :v1', ['v1' => $files]) }}</p>@endif</section>

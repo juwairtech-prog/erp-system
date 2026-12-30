@@ -2222,5 +2222,15 @@
  "عدد الأيام المسموحة للسداد. الفارغ يعني نقدًا.": "Days allowed for payment. Empty means cash.",
  "الموجب: العميل مدين لك، أو أنت مدين للمورد. والسالب عكسه.": "Positive: the customer owes you, or you owe the supplier. Negative is the opposite.",
  "لون الأزرار والروابط": "Button and link color",
- "لون القائمة الجانبية": "Side menu color"
+ "لون القائمة الجانبية": "Side menu color",
+ "الاستضافة لا تسمح للنظام بإنشاء قاعدة بيانات. أنشئ من لوحة الاستضافة قاعدة فارغة اسمها :v1 وامنح مستخدم النظام كل الصلاحيات عليها، ثم أعد المحاولة.": "This host does not let the system create a database. In the hosting panel create an empty database named :v1, give the system user all privileges on it, then try again.",
+ "نقل النظام إلى استضافة أخرى": "Move the system to another host",
+ "ملف واحد فيه كل الشركات والاشتراكات والمرفقات ومفتاح النظام. يستورده النظام على الاستضافة الجديدة كما هو.": "One file with every company, subscription, attachment and the system key. The system on the new host imports it as is.",
+ "كلمة مرور حسابك": "Your account password",
+ "كلمة مرور للملف": "Password for the file",
+ "تأكيد كلمة مرور الملف": "Confirm the file password",
+ "من يملك الملف وكلمة مروره يفتح كل بيانات الشركات، فلا ترسله إلى أحد. ومن دون كلمة المرور لا يمكن فتحه.": "Anyone with the file and its password can open all company data, so do not send it to anyone. Without the password it cannot be opened.",
+ "تنزيل النظام كاملًا": "Download the whole system",
+ "تنزيل النظام كاملًا في ملف مشفر واحد، واستيراده على استضافة أخرى": "Download the whole system as one encrypted file and import it on another host",
+ "التركيب على الاستضافات العادية من المتصفح دون أوامر": "Install on ordinary shared hosting from the browser, without commands"
 }

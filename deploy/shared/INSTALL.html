@@ -1,0 +1,33 @@
+<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>تركيب النظام</title>
+<style>body{font:17px/1.8 Tahoma,Arial,sans-serif;color:#1c2540;max-width:760px;margin:32px auto;padding:0 16px}h1,h2{color:#0a0f4f}h2{margin-top:36px;border-top:1px solid #d9deea;padding-top:20px}code,pre{direction:ltr;background:#eef1f8;border-radius:4px}code{padding:2px 7px;unicode-bidi:isolate}pre{padding:12px;text-align:left;overflow-x:auto}li{margin-bottom:8px}.code{font-size:24px;font-weight:bold}</style>
+<h1>تركيب النظام، الإصدار __VERSION__</h1>
+<p>رمز التركيب الخاص بهذه الحزمة: <code class="code">__INSTALL_CODE__</code></p>
+<p>لا تنشر هذه الحزمة ولا رمزها.</p>
+<h2>أولًا: نزّل بياناتك من موقعك الحالي</h2>
+<ol><li>ادخل بوابة المزود، ثم «النسخ خارج الخادم».</li><li>في قسم «نقل النظام إلى استضافة أخرى» اكتب كلمة مرور حسابك، وكلمة مرور للملف، ثم اضغط «تنزيل النظام كاملًا».</li><li>من هذه اللحظة لا تسجّل عمليات في الموقع القديم، فما يُسجل بعد التنزيل لا ينتقل.</li></ol>
+<p>إن أردت نظامًا فارغًا فتجاوز هذه الخطوة.</p>
+<h2>الطريقة 1: استضافة عادية (cPanel وما يشبهها)</h2>
+<p>المطلوب: PHP 8.3 أو أحدث، وMySQL 8 أو MariaDB 10.6 أو أحدث.</p>
+<ol>
+<li>أنشئ قاعدتين فارغتين. الثانية باسم الأولى وبعدها <code>_platform</code>، مثل <code>user_erp</code> و<code>user_erp_platform</code>.</li>
+<li>أنشئ قاعدة فارغة لكل شركة مشتركة غير شركتك: <code>user_erp_c2</code> ثم <code>user_erp_c3</code> وهكذا.</li>
+<li>اربط مستخدمًا واحدًا بكل هذه القواعد، بكل الصلاحيات.</li>
+<li>ارفع هذه الحزمة إلى مجلد الموقع وفك ضغطها. والأفضل أن تجعل مجلد الموقع (Document Root) هو المجلد <code>public</code> داخلها.</li>
+<li>للنقل: ضع ملف بياناتك كما هو، دون فك، في المجلد <code>storage/import</code>.</li>
+<li>افتح <code>https://موقعك/install.php</code> وأكمل الخانات. المثبّت يحذف نفسه بعد النجاح.</li>
+<li>أضف أمر Cron الذي يظهر لك في النهاية، فمنه يعمل النسخ الليلي.</li></ol>
+<p>كل شركة جديدة تضيفها لاحقًا تحتاج إلى قاعدة فارغة تنشئها من لوحة الاستضافة، إلا إن كانت الاستضافة تسمح للنظام بإنشائها.</p>
+<h2>الطريقة 2: خادم خاص (VPS) عبر Docker</h2>
+<p>الأنسب عند كثرة الشركات، لأن القواعد تُنشأ تلقائيًا.</p>
+<ol><li>ثبّت Docker، وفك الحزمة على الخادم، ثم شغّل:<pre>sudo sh deploy/install.sh https://erp.example.com</pre></li>
+<li>لنقل البيانات، من داخل مجلد <code>deploy</code>:<pre>docker compose cp /path/erp-transfer.zip app:/tmp/move.zip
+docker compose exec app php artisan erp:import /tmp/move.zip</pre></li>
+<li>سيظهر سطر يبدأ بـ <code>APP_KEY=</code>. أضفه إلى الملف <code>deploy/.env</code>، ثم:<pre>docker compose up -d
+docker compose exec app rm /tmp/move.zip</pre>بدونه لا تُفتح المحادثات السابقة ولا كلمات مرور التكاملات.</li>
+<li>ضع وسيط https (مثل Caddy أو Nginx) أمام المنفذ 8080.</li></ol>
+<h2>الطريقة 3: على لابتوبك للتجربة</h2>
+<ol><li>ثبّت Laragon أو XAMPP بإصدار PHP 8.3 أو أحدث، وفعّل الإضافات <code>zip</code> و<code>gd</code> و<code>intl</code> و<code>exif</code>.</li><li>فك الحزمة في مجلد المواقع، واجعل مجلد الموقع هو <code>public</code>.</li><li>افتح <code>install.php</code>. المستخدم عادة <code>root</code> دون كلمة مرور، والقواعد تُنشأ وحدها.</li></ol>
+<h2>للمبرمج</h2>
+<p>النظام مبني على Laravel 13. قواعد البناء في <code>README.md</code>، والوحدات في <code>app/Modules</code>، والجداول في <code>database</code>. المكتبات والتصميم مبنية وجاهزة داخل الحزمة، فلا يلزم Composer ولا Node للتشغيل.</p>
+<p>بعد التركيب احفظ نسخة من الملف <code>.env</code> في مكان آمن، ففيه مفتاح التشفير.</p>
+</html>

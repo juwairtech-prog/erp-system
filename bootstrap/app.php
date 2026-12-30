@@ -20,6 +20,10 @@ return Application::configure(basePath: dirname(__DIR__))
         if (env('RAILWAY_ENVIRONMENT_ID')) {
             $middleware->trustProxies(at: '*');
         }
+        // خادم الشركة خلف وسيط https على الجهاز نفسه أو شبكته الداخلية
+        if (env('ERP_BEHIND_PROXY')) {
+            $middleware->trustProxies(at: ['127.0.0.1', '10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16']);
+        }
         // يُحدَّد الفرع قبل جلب أي سجل من الرابط، وإلا فُتح سجل فرع آخر.
         $middleware->prependToPriorityList(before: SubstituteBindings::class, prepend: EnsureAccountReady::class);
         // الشركة أولًا: قبل التحقق من المستخدم وقبل أي سجل

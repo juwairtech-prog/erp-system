@@ -361,6 +361,54 @@ class PlatformTest extends TestCase
         $this->get('login')->assertForbidden()->assertSee('النور')->assertDontSee(route('company.select'));
     }
 
+    public function test_whole_system_moves_to_another_host(): void
+    {
+        $dir = sys_get_temp_dir().'/erp-mv-'.bin2hex(random_bytes(4));
+        config(['erp.files_path' => "$dir/a"]);
+        $c = $this->settled('alnoor');
+        mkdir("$dir/a/company-$c->id/files/2026-03", 0770, true);
+        file_put_contents("$dir/a/company-$c->id/files/2026-03/abc", 'مرفق');
+        app(Tenancy::class)->run($c, fn () => \App\Modules\Core\Support\Secret::put('s3_secret', 'سر'));
+        $d = ['current_password' => 'panel-secret-1', 'file_password' => 'long-move-password', 'file_password_confirmation' => 'long-move-password'];
+        $this->visitor()->post('platform/offsite/export', $d)->assertRedirect(route('platform.login'));
+        $this->platform()->post('platform/offsite/export', ['current_password' => 'x'] + $d)->assertSessionHasErrors('current_password');
+        $this->post('platform/offsite/export', ['file_password' => 'short', 'file_password_confirmation' => 'short'] + $d)->assertSessionHasErrors('file_password');
+        $file = $this->post('platform/offsite/export', $d)->assertOk()->baseResponse->getFile()->getPathname();
+        $zip = new \ZipArchive;
+        $this->assertTrue($zip->open($file));
+        $this->assertFalse($zip->getFromName('manifest.json'));
+        $this->assertSame(5, $zip->numFiles);
+        $zip->close();
+
+        // على الاستضافة الجديدة: بادئة أخرى ومجلد آخر
+        config(['erp.files_path' => "$dir/b", 'erp.company_database_prefix' => 'erp_test_cnew']);
+        $transfer = app(\App\Modules\Platform\Services\Transfer::class);
+        $this->assertFalse($transfer->isEmpty());
+        try {
+            $transfer->import($file, 'wrong-password-1');
+            $this->fail();
+        } catch (\RuntimeException $e) {
+            $this->assertStringContainsString('Wrong password', $e->getMessage());
+        }
+        $this->assertSame($c->database, $c->fresh()->database);
+        $old = $c->database;
+        app(Tenancy::class)->run($c, fn () => User::query()->update(['name' => 'تغيّر بعد التنزيل']));
+        $r = $transfer->import($file, 'long-move-password');
+        DB::connection('mysql')->statement("DROP DATABASE `$old`");
+        $this->assertSame([['main', 'alnoor'], 1, config('app.key')], [$r['companies'], $r['files'], $r['key']]);
+        $c = $c->fresh();
+        $this->assertSame('erp_test_cnew'.$c->id, $c->database);
+        $this->assertSame('مرفق', file_get_contents("$dir/b/company-$c->id/files/2026-03/abc"));
+        app(Tenancy::class)->run($c, function () {
+            $this->assertNotSame('تغيّر بعد التنزيل', User::first()->name);
+            $this->assertSame('سر', \App\Modules\Core\Support\Secret::get('s3_secret'));
+        });
+        $this->enter('alnoor')->assertRedirect();
+        $this->assertAuthenticated();
+        unlink($file);
+        exec('rm -rf '.escapeshellarg($dir));
+    }
+
     public function test_offsite_copy_is_encrypted_and_can_be_restored(): void
     {
         $dir = sys_get_temp_dir().'/erp-off-'.bin2hex(random_bytes(4));
